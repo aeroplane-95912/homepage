@@ -1,6 +1,6 @@
 import {extrudedGlyph} from './ribbon-type.js?v=41';
 import {lights,fluids} from './studio-options.js';
-import {createForest} from './forest.js?v=45';
+import {createForest} from './forest.js?v=46';
 import {forestSettings} from './forest-settings.js';
 import {createGallery} from './gallery.js?v=29';
 import * as T from 'three';
@@ -25,12 +25,12 @@ function position(time, aspect) {
 export async function createFlight(hero,settings,preview) {
   const lighting=settings.light,fluid=settings.fluid.id;
   const controls=[
-    ['size','文字サイズ',75,145,121],['weight','線の太さ',75,165,104],['corner','角ばり',0,100,100],
-    ['float','揺れ幅',0,180,87],['speed','揺れの速さ',0,200,179],['tilt','揺れの傾き',0,180,180],
-    ['gloss','光沢',0,100,74],['depth','押し出しの厚み',10,300,100],
-    ['power','反射光量',20,900,360],
-    ['radius','カーソルの半径',1,12,4,'%'],
-    ['recovery','白に戻る時間',.3,4,1.2,'秒',.1]
+    ['size','文字サイズ',25,400,121],['weight','線の太さ',75,165,104],['corner','角ばり',0,100,100],
+    ['float','揺れ幅',0,1000,87],['speed','揺れの速さ',0,1000,179],['tilt','揺れの傾き',0,1000,180],
+    ['gloss','光沢',0,100,74],['depth','押し出しの厚み',5,1000,100],
+    ['power','反射光量',0,2500,360],
+    ['radius','カーソルの半径',1,40,4,'%'],
+    ['recovery','白に戻る時間',.1,12,1.2,'秒',.1]
   ];
   const params=new URLSearchParams(location.search);
   const type={};
