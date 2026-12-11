@@ -1,6 +1,6 @@
 import {extrudedGlyph} from './ribbon-type.js?v=41';
 import {lights,fluids} from './studio-options.js';
-import {createForest} from './forest.js?v=46';
+import {createForest} from './forest.js?v=47';
 import {forestSettings} from './forest-settings.js';
 import {createGallery} from './gallery.js?v=29';
 import * as T from 'three';

@@ -84,7 +84,7 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
   }
   const bgWarp={value:0};u.bgWarp=bgWarp;
   background.fragmentShader=background.fragmentShader.replace('void main(){',
-    'uniform sampler2D offset,trailMap;uniform float bgWarp;void main(){vec2 flow=texture2D(offset,uvp).xy;float exposureMask=smoothstep(0.,.38,texture2D(trailMap,uvp).r);flow*=exposureMask;vec2 bgUV=clamp(uvp-bgWarp*flow/metric,0.,1.);');
+    'uniform sampler2D offset,trailMap;uniform float bgWarp,radius;void main(){vec2 flow=texture2D(offset,uvp).xy;vec2 unit=uvp*metric/max(radius,.01);vec2 cell=floor(unit*1.4);vec2 local=fract(unit*1.4)-.5;float seed=fract(sin(dot(cell,vec2(41.3,87.1)))*4375.7);float turn=(seed-.5)*15.*pow(max(0.,1.-2.*length(local)),2.);vec2 fold=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*local-local;vec2 ripple=vec2(sin(unit.y*11.+2.*sin(unit.x*4.)),cos(unit.x*9.+2.*sin(unit.y*5.)));vec2 sampleUV=uvp+(fold*1.9+ripple*.09)*radius/metric;float exposureMask=smoothstep(.015,.40,texture2D(trailMap,clamp(sampleUV,0.,1.)).r);flow*=exposureMask;vec2 bgUV=clamp(uvp-bgWarp*flow/metric,0.,1.);');
   const split=background.fragmentShader.indexOf('vec2 bgUV=');
   const end=background.fragmentShader.indexOf(';',split)+1;
   background.fragmentShader=background.fragmentShader.slice(0,end)+background.fragmentShader.slice(end).replaceAll('uvp','bgUV');
