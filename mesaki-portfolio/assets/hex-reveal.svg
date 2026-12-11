@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+  <defs>
+    <filter id="feather" x="-10%" y="-10%" width="120%" height="120%">
+      <feGaussianBlur stdDeviation="2.25"/>
+    </filter>
+  </defs>
+  <polygon points="50,6 89,28 89,72 50,94 11,72 11,28" filter="url(#feather)"/>
+</svg>

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="目崎奏介のポートフォリオ。">
+  <title>目崎 奏介 — Portfolio</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/line-seed-ui-800.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/line-seed-ui-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css?v=4">
+  <link rel="stylesheet" href="opening.css?v=34">
+  <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
+  <script src="opening.js?v=42" type="module"></script>
+</head>
+<body>
+  <a class="skip-link" href="#about">本文へスキップ</a>
+  <header class="site-header">
+    <a class="wordmark" href="#top" aria-label="目崎奏介 トップ">MESAKI SOSUKE</a>
+    <span class="header-caption">PORTFOLIO</span>
+    <button class="replay" type="button" aria-label="オープニングをもう一度再生"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7a8 8 0 1 1-1 9M5 2v5h5"/></svg><span>REPLAY</span></button>
+  </header>
+  <main>
+    <section class="hero" id="top" aria-label="目崎奏介のポートフォリオ オープニング">
+      <h1 class="sr-only">目崎 奏介 — Portfolio</h1>
+      <svg id="stage" aria-hidden="true" focusable="false">
+        <g id="wheel" fill="#139447">
+          <circle id="dot" r="0"/>
+          <path id="rim" d="M0 -94 A94 94 0 0 0 0 94 A94 94 0 0 0 0 -94Z" pathLength="1" fill="none" stroke="#139447" stroke-width="12" stroke-dasharray="1" stroke-dashoffset="1"/>
+          <path id="bars" fill="none" stroke="#139447" stroke-width="12"/>
+          <!-- Native LINE Seed JP ExtraBold outline, centered and baseline-aligned to the wheel. -->
+          <path id="shape" display="none" transform="scale(.22497188 -.22497188) translate(-500.5 -379.5)" fill-rule="evenodd" d="M895 -49Q895 -65 879 -65H122Q106 -65 106 -49V808Q106 824 122 824H879Q895 824 895 808ZM710 579V656H290V579ZM290 419V342H710V419ZM290 182V102H710V182Z"/>
+          <g id="impact" display="none">
+            <path d="M0 0L-12 8L-42 -6Z"/>
+            <path d="M0 0L12 8L42 -6Z"/>
+          </g>
+        </g>
+        <text id="load-percent" text-anchor="middle" fill="#139447" font-family="LINE Seed JP, sans-serif" font-size="14"></text>
+      </svg>
+      <button class="enter" type="button" hidden>
+        <span class="enter-face"><span class="enter-frame" aria-hidden="true"></span><span class="enter-label">crick to enter</span><i class="enter-pointer" aria-hidden="true"></i></span>
+        <svg class="enter-ripple" aria-hidden="true" viewBox="-60 -60 120 120"><g fill="none" stroke="currentColor" stroke-width="0.9"><circle r="56"/><circle r="47" opacity=".55"/></g><circle r="42" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray=".1 32.89"/></svg>
+      </button>
+      <p class="flight-fallback" hidden aria-hidden="true">目崎奏介</p>
+      <a class="scroll-cue" href="#about" aria-label="下にスクロール"><span>↓ scroll down</span></a>
+      <button class="skip-intro" type="button">SKIP INTRO</button>
+    </section>
+    <section class="about" id="about" aria-labelledby="about-title">
+      <div class="section-label">ABOUT</div>
+      <div class="about-content"><h2 id="about-title">目崎 奏介<span>MESAKI SOSUKE</span></h2><p>ようこそ、私のポートフォリオへ。</p><p class="about-note">作品・プロフィールは、これから少しずつ。</p><button class="text-replay" type="button">オープニングをもう一度見る <span aria-hidden="true">↻</span></button></div>
+      <div class="about-symbol" aria-hidden="true">介</div>
+    </section>
+  </main>
+  <footer><span>© <span id="year">2026</span> MESAKI SOSUKE</span><a href="#top">BACK TO TOP</a></footer>
+  <noscript><style>.skip-intro,.replay,.text-replay{display:none}.scroll-cue{visibility:visible}.hero::after{content:"目";position:absolute;inset:45% 0 auto;text-align:center;font:800 9vmin "LINE Seed JP"}</style></noscript>
+</body>
+</html>
