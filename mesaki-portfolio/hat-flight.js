@@ -116,7 +116,7 @@ export async function createFlight(hero,settings,preview) {
         ctx.fillStyle=tint;ctx.fillRect(left+w+5,y+12,3,h*.82);
       }
     });
-    reflections.needsUpdate=true;reflected?.dispose();reflected=pmrem.fromEquirectangular(reflections);sculpture.environment=reflected.texture;sculpture.environmentIntensity=type.power/100;
+    reflections.needsUpdate=true;reflected?.dispose();reflected=pmrem.fromEquirectangular(reflections);sculpture.environment=reflected.texture;letters.forEach(letter=>letter.userData.steel.envMapIntensity=type.power/100);
   }
   setLight(lighting);
   if(preview){
@@ -141,7 +141,7 @@ export async function createFlight(hero,settings,preview) {
         type[id]=input.valueAsNumber;
         caption.textContent=title+' '+input.value+unit;
         if(id==='power'){
-          sculpture.environmentIntensity=type.power/100;
+          letters.forEach(letter=>letter.userData.steel.envMapIntensity=type.power/100);
           rig.children.forEach((light,i)=>light.intensity=rig.userData.option.powers[i]*type.power/100);
         }
         if(id==='gloss')letters.forEach(l=>l.userData.steel.roughness=.43-type.gloss*.0036);
