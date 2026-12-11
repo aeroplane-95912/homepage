@@ -1,6 +1,6 @@
 import {extrudedGlyph} from './ribbon-type.js?v=41';
 import {lights,fluids} from './studio-options.js';
-import {createForest} from './forest.js?v=38';
+import {createForest} from './forest.js?v=44';
 import {forestSettings} from './forest-settings.js';
 import {createGallery} from './gallery.js?v=29';
 import * as T from 'three';
@@ -27,7 +27,9 @@ export async function createFlight(hero,settings,preview) {
   const controls=[
     ['size','文字サイズ',75,145,121],['weight','線の太さ',75,165,104],['corner','角ばり',0,100,100],
     ['float','揺れ幅',0,180,87],['speed','揺れの速さ',0,200,179],['tilt','揺れの傾き',0,180,180],
-    ['gloss','光沢',0,100,74]
+    ['gloss','光沢',0,100,74],
+    ['radius','カーソルの半径',1,12,4,'%'],
+    ['recovery','白に戻る時間',.3,4,1.2,'秒',.1]
   ];
   const params=new URLSearchParams(location.search);
   const type={};
@@ -56,7 +58,7 @@ export async function createFlight(hero,settings,preview) {
   canvas.setAttribute('aria-hidden','true');
   hero.append(canvas);
   const scene=new T.Scene();
-  const forest=await createForest(renderer,hero,settings.bg.image,fluid);
+  const forest=await createForest(renderer,hero,settings.bg.image,fluid,type);
   const galleryView=await createGallery(scene);
   const camera=new T.PerspectiveCamera(2*Math.atan(1/6)*180/Math.PI,1,.03,12);
   camera.position.z=3;
@@ -130,13 +132,13 @@ export async function createFlight(hero,settings,preview) {
       };
       panel.append(field);
     }
-    for(const [id,title,min,max] of controls){
+    for(const [id,title,min,max,,unit='%',step=1] of controls){
       const label=document.createElement('label'),input=document.createElement('input'),caption=document.createElement('span');
-      input.type='range';input.min=min;input.max=max;input.value=type[id];input.setAttribute('aria-label',title);
-      caption.textContent=title+' '+input.value+'%';
+      input.type='range';input.step=step;input.min=min;input.max=max;input.value=type[id];input.setAttribute('aria-label',title);
+      caption.textContent=title+' '+input.value+unit;
       input.oninput=()=>{
         type[id]=input.valueAsNumber;
-        caption.textContent=title+' '+input.value+'%';
+        caption.textContent=title+' '+input.value+unit;
         if(id==='gloss')letters.forEach(l=>l.userData.steel.roughness=.43-type.gloss*.0036);
         if(id==='corner'||id==='weight')letters.forEach((letter,i)=>{
           const old=letter.userData.ribbon;
@@ -192,6 +194,11 @@ export async function createFlight(hero,settings,preview) {
     }
     return false;
   }
+  // Different dominant axes and rhythms keep the four glyphs from tilting in unison.
+  const tiltAxes=[
+    [.86,.32,-.17,.92,.3],[-.26,.94,.23,1.13,2.4],
+    [.48,-.72,.42,.83,4.8],[-.81,-.33,-.37,1.04,1.6]
+  ];
   function afterHit() {
     const dt=time-hit.time;
     const lerp=T.MathUtils.lerp, smooth=T.MathUtils.smoothstep;
@@ -221,9 +228,11 @@ export async function createFlight(hero,settings,preview) {
       letter.position.x+=amp*.48*Math.sin(phase*.81);
       letter.position.y+=amp*(.77*Math.sin(phase)+.23*Math.sin(phase*.61+.8));
       letter.position.z+=amp*.65*Math.sin(phase*.73+.5);
-      letter.rotation.x+=tilt*.72*Math.sin(phase*.77+.4);
-      letter.rotation.y+=tilt*Math.sin(phase*.89);
-      letter.rotation.z+=tilt*.22*Math.sin(phase*.69-.4);
+      const [ax,ay,az,rate,offset]=tiltAxes[i];
+      const swing=floatPhase*rate+offset;
+      letter.rotation.x+=tilt*(ax*Math.sin(swing)+.09*Math.sin(swing*.64));
+      letter.rotation.y+=tilt*(ay*Math.sin(swing+.4)+.12*Math.cos(swing*.77));
+      letter.rotation.z+=tilt*az*Math.sin(swing-.3);
     });
     const seated=eye.quaternion.clone();
     const target=new T.Vector3(0,sizes[0]/2+hat.scale.y*.092,.028).applyQuaternion(seated).add(eye.position);
@@ -252,7 +261,9 @@ export async function createFlight(hero,settings,preview) {
     // Preserve offscreen motion; small contact steps prevent tunneling.
     const delta=Math.max(0,(now-previous)/1000);
     if(hit)floatPhase+=Math.min(delta,.1)*type.speed*.012;
-    const next=Math.min(time+Math.min(.1,delta),hit?hit.time+16.2:8/orbitSpeed);
+    const next=hit ? time+delta : Math.min(time+Math.min(.1,delta),8/orbitSpeed);
+    // Substeps are only needed for the initial contact. Keep the orbit clock live afterwards.
+    if(hit)time=next;
     previous=now;
     while(time<next) {
       const dt=Math.min(next-time,1/360);

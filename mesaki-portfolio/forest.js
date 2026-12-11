@@ -10,7 +10,7 @@ function pair(w,h){
   return {read:new T.WebGLRenderTarget(w,h,options),write:new T.WebGLRenderTarget(w,h,options),
     swap(){[this.read,this.write]=[this.write,this.read];}};
 }
-export async function createForest(renderer,hero,proofImage,fluid){
+export async function createForest(renderer,hero,proofImage,fluid,interaction){
   const photo=await new T.TextureLoader().loadAsync(proofImage || c.image);
   const geometry=new T.PlaneGeometry(2,2), quad=new T.Mesh(geometry);
   const screen=new T.Scene();screen.add(quad);
@@ -87,8 +87,8 @@ export async function createForest(renderer,hero,proofImage,fluid){
   function swapPass(material,p,field=p.read){pass(material,p.write,field);p.swap();}
 
   const label=document.createElement('canvas');label.width=2048;label.height=180;
-  const ctx=label.getContext('2d');ctx.fillStyle='#fff';ctx.font='800 105px "LINE Seed JP"';ctx.textAlign='center';ctx.textBaseline='middle';
-  for(let i=0;i<3;i++){ctx.strokeStyle='#465048';ctx.lineWidth=2;ctx.strokeText(c.text,(i+.5)*label.width/3,90,label.width/3-40);ctx.fillText(c.text,(i+.5)*label.width/3,90,label.width/3-40);}
+  const ctx=label.getContext('2d');ctx.fillStyle='#777777';ctx.font='800 105px "LINE Seed JP"';ctx.textAlign='center';ctx.textBaseline='middle';
+  for(let i=0;i<3;i++){ctx.strokeStyle='#777777';ctx.lineWidth=2;ctx.strokeText(c.text,(i+.5)*label.width/3,90,label.width/3-40);ctx.fillText(c.text,(i+.5)*label.width/3,90,label.width/3-40);}
   const lettering=new T.CanvasTexture(label);
   const band=new T.Mesh(new T.CylinderGeometry(1,1,.50,160,12,true),
     new T.MeshBasicMaterial({map:lettering,transparent:true,alphaTest:.04,side:T.DoubleSide,depthWrite:false}));
@@ -97,8 +97,8 @@ export async function createForest(renderer,hero,proofImage,fluid){
   const title=new T.Scene();title.add(ring);
   const camera=new T.PerspectiveCamera(35,1,.05,30);camera.position.z=3;
 
-  let w=0,h=0,previous=null,queue=[],remaining=0;
-  function reset(){queue=[];previous=null;remaining=0;
+  let w=0,h=0,previous=null,queue=[],idleSeconds=Infinity;
+  function reset(){queue=[];previous=null;idleSeconds=Infinity;
     for(const p of [velocity,displacement,pressure])for(const target of [p.read,p.write]){
       renderer.setRenderTarget(target);renderer.clear();
     }renderer.setRenderTarget(null);}
@@ -119,17 +119,17 @@ export async function createForest(renderer,hero,proofImage,fluid){
     const point=new T.Vector2((event.clientX-rect.left)/rect.width,1-(event.clientY-rect.top)/rect.height);
     if(previous){const delta=point.clone().sub(previous.point).multiply(u.metric.value);
       const speed=delta.length()/Math.max(.008,(event.timeStamp-previous.time)/1000);
-      if(delta.lengthSq()>0){queue.push([previous.point,point,delta.multiplyScalar(c.strength*(.45+Math.min(1.7,speed))) ]);remaining=5;}
+      if(delta.lengthSq()>0){queue.push([previous.point,point,delta.multiplyScalar(c.strength*(.45+Math.min(1.7,speed))) ]);idleSeconds=0;}
     }previous={point,time:event.timeStamp};
   });
   hero.addEventListener('pointerleave',()=>{previous=null;});
   function step(dt){
     u.dt.value=dt;
-    const idle=5-remaining;
+    const idle=idleSeconds;
     u.drive.value=Math.exp(-idle*10);
-    u.restore.value=c.displacementDecay+3*smooth(idle,3.4,4.8);
+    u.restore.value=c.displacementDecay + 4.6/interaction.recovery*smooth(idle,0,interaction.recovery*.4);
     swapPass(advect,velocity);
-    for(const [a,b,f] of queue){u.from.value=a;u.to.value=b;u.force.value=f;u.radius.value=c.inputRadius;swapPass(injection,velocity);}
+    for(const [a,b,f] of queue){u.from.value=a;u.to.value=b;u.force.value=f;u.radius.value=interaction.radius/100;swapPass(injection,velocity);}
     queue=[];
     pass(getCurl,curl,velocity.read);u.omega.value=curl.texture;swapPass(confine,velocity);
     pass(getDiv,divergence,velocity.read);u.rhs.value=divergence.texture;
@@ -139,7 +139,11 @@ export async function createForest(renderer,hero,proofImage,fluid){
   }
   function draw(t,delta,world,worldCamera,still=false,sculpture,sculptureCamera,changed,hatScene){
     if(w!==hero.clientWidth||h!==hero.clientHeight)resize();
-    if(remaining>0&&!still){step(Math.max(.001,delta));remaining-=delta;if(remaining<=0)reset();}
+    if(Number.isFinite(idleSeconds)&&!still&&delta>0){
+      step(Math.min(delta,.065));
+      idleSeconds+=delta;
+      if(idleSeconds>=interaction.recovery)reset();
+    }
     u.offset.value=displacement.read.texture;
     bgWarp.value=+(fluid==='F01');u.fullWarp.value=+(fluid==='F04');
     u.clock.value=t;
