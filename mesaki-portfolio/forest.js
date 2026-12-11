@@ -15,14 +15,15 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
   const geometry=new T.PlaneGeometry(2,2), quad=new T.Mesh(geometry);
   const screen=new T.Scene();screen.add(quad);
   const ortho=new T.Camera();
+  const trail=pair(1,1);
   const velocity=pair(1,1), pressure=pair(1,1), displacement=pair(1,1);
   const divergence=velocity.read.clone(), curl=velocity.read.clone();
   const composite=new T.WebGLRenderTarget(1,1,{depthBuffer:true});
   const u={};
   function uniform(name,value){u[name]={value};}
-  for(const k of ['field','source','omega','rhs','frame','offset']) uniform(k,null);
+  for(const k of ['field','source','omega','rhs','frame','offset','trailMap']) uniform(k,null);
   for(const k of ['texel','metric','size','from','to','force'])uniform(k,new T.Vector2());
-  for(const k of ['dt','clock','radius','front','density','light','drive','restore'])uniform(k,0);
+  for(const k of ['dt','clock','radius','front','density','light','drive','restore','elapsed'])uniform(k,0);
   uniform('photo',photo);uniform('photoAspect',photo.image.width/photo.image.height);
   const mat=body=>new T.ShaderMaterial({uniforms:u,vertexShader:vertex,fragmentShader:pre+sample+body,depthTest:false,depthWrite:false});
   const advect=mat(`void main(){vec2 v=vel(uvp);gl_FragColor=vec4(vel(uvp-dt*v/metric)*exp(-dt*${c.velocityDecay}),0.,1.);}`);
@@ -31,6 +32,13 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
     p-=seg*clamp(dot(p,seg)/max(dot(seg,seg),1.e-8),0.,1.);
     float w=exp(-dot(p,p)/(radius*radius*.55));
     vec2 v=vel(uvp)+force*w;gl_FragColor=vec4(v/max(1.,length(v)/3.),0.,1.);}`);
+  const ageTrail=mat(`uniform float elapsed;void main(){
+    gl_FragColor=vec4(max(0.,vel(uvp).x-elapsed),0.,0.,1.);}`);
+  const stampTrail=mat(`uniform vec2 from,to;uniform float radius;
+    void main(){vec2 ab=(to-from)*metric, ap=(uvp-from)*metric;
+    float d=length(ap-ab*clamp(dot(ap,ab)/max(dot(ab,ab),1.e-8),0.,1.));
+    float coverage=1.-smoothstep(radius*.85,radius,d);
+    gl_FragColor=vec4(max(vel(uvp).x,coverage),0.,0.,1.);}`);
   const derivatives=`vec2 l=vel(uvp-vec2(texel.x,0)),r=vel(uvp+vec2(texel.x,0));
     vec2 b=vel(uvp-vec2(0,texel.y)),t=vel(uvp+vec2(0,texel.y));`;
   const getCurl=mat('void main(){'+derivatives+'gl_FragColor=vec4((r.y-l.y-t.x+b.x)*.5,0.,0.,1.);}');
@@ -76,7 +84,7 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
   }
   const bgWarp={value:0};u.bgWarp=bgWarp;
   background.fragmentShader=background.fragmentShader.replace('void main(){',
-    'uniform sampler2D offset;uniform float bgWarp;void main(){vec2 flow=texture2D(offset,uvp).xy;float exposureMask=smoothstep(.0015,.035,length(flow));vec2 bgUV=clamp(uvp-bgWarp*flow/metric,0.,1.);');
+    'uniform sampler2D offset,trailMap;uniform float bgWarp;void main(){vec2 flow=texture2D(offset,uvp).xy;float exposureMask=smoothstep(0.,.38,texture2D(trailMap,uvp).r);flow*=exposureMask;vec2 bgUV=clamp(uvp-bgWarp*flow/metric,0.,1.);');
   const split=background.fragmentShader.indexOf('vec2 bgUV=');
   const end=background.fragmentShader.indexOf(';',split)+1;
   background.fragmentShader=background.fragmentShader.slice(0,end)+background.fragmentShader.slice(end).replaceAll('uvp','bgUV');
@@ -87,8 +95,8 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
   function swapPass(material,p,field=p.read){pass(material,p.write,field);p.swap();}
 
   const label=document.createElement('canvas');label.width=2048;label.height=180;
-  const ctx=label.getContext('2d');ctx.fillStyle='#777777';ctx.font='800 105px "LINE Seed JP"';ctx.textAlign='center';ctx.textBaseline='middle';
-  for(let i=0;i<3;i++){ctx.strokeStyle='#777777';ctx.lineWidth=2;ctx.strokeText(c.text,(i+.5)*label.width/3,90,label.width/3-40);ctx.fillText(c.text,(i+.5)*label.width/3,90,label.width/3-40);}
+  const ctx=label.getContext('2d');ctx.fillStyle='#777777';ctx.font='600 42px "LINE Seed JP"';ctx.textAlign='center';ctx.textBaseline='middle';
+  for(let i=0;i<3;i++){ctx.strokeStyle='#777777';ctx.lineWidth=.6;ctx.strokeText(c.text,(i+.5)*label.width/3,90,label.width/3-40);ctx.fillText(c.text,(i+.5)*label.width/3,90,label.width/3-40);}
   const lettering=new T.CanvasTexture(label);
   const band=new T.Mesh(new T.CylinderGeometry(1,1,.50,160,12,true),
     new T.MeshBasicMaterial({map:lettering,transparent:true,alphaTest:.04,side:T.DoubleSide,depthWrite:false}));
@@ -99,7 +107,7 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
 
   let w=0,h=0,previous=null,queue=[],idleSeconds=Infinity;
   function reset(){queue=[];previous=null;idleSeconds=Infinity;
-    for(const p of [velocity,displacement,pressure])for(const target of [p.read,p.write]){
+    for(const p of [velocity,displacement,pressure,trail])for(const target of [p.read,p.write]){
       renderer.setRenderTarget(target);renderer.clear();
     }renderer.setRenderTarget(null);}
   function resize(){
@@ -108,7 +116,7 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
     u.metric.value.set(w/short,h/short);u.size.value.set(w,h);
     const scale=Math.min(c.simulationShortEdge/short,300/Math.max(w,h));
     const nx=Math.max(8,Math.round(w*scale)),ny=Math.max(8,Math.round(h*scale));
-    for(const target of [velocity.read,velocity.write,pressure.read,pressure.write,displacement.read,displacement.write,divergence,curl])target.setSize(nx,ny);
+    for(const target of [trail.read,trail.write,velocity.read,velocity.write,pressure.read,pressure.write,displacement.read,displacement.write,divergence,curl])target.setSize(nx,ny);
     u.texel.value.set(1/nx,1/ny);
     const buffer=renderer.getDrawingBufferSize(new T.Vector2());composite.setSize(buffer.x,buffer.y);
     camera.aspect=w/h;camera.updateProjectionMatrix();reset();
@@ -123,13 +131,14 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
     }previous={point,time:event.timeStamp};
   });
   hero.addEventListener('pointerleave',()=>{previous=null;});
-  function step(dt){
+  function step(dt,elapsed){
+    u.elapsed.value=elapsed/interaction.recovery;swapPass(ageTrail,trail);
     u.dt.value=dt;
     const idle=idleSeconds;
     u.drive.value=Math.exp(-idle*10);
     u.restore.value=c.displacementDecay + 4.6/interaction.recovery*smooth(idle,0,interaction.recovery*.4);
     swapPass(advect,velocity);
-    for(const [a,b,f] of queue){u.from.value=a;u.to.value=b;u.force.value=f;u.radius.value=interaction.radius/100;swapPass(injection,velocity);}
+    for(const [a,b,f] of queue){u.from.value=a;u.to.value=b;u.force.value=f;u.radius.value=interaction.radius/100;swapPass(injection,velocity);swapPass(stampTrail,trail);}
     queue=[];
     pass(getCurl,curl,velocity.read);u.omega.value=curl.texture;swapPass(confine,velocity);
     pass(getDiv,divergence,velocity.read);u.rhs.value=divergence.texture;
@@ -140,11 +149,12 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
   function draw(t,delta,world,worldCamera,still=false,sculpture,sculptureCamera,changed,hatScene){
     if(w!==hero.clientWidth||h!==hero.clientHeight)resize();
     if(Number.isFinite(idleSeconds)&&!still&&delta>0){
-      step(Math.min(delta,.065));
+      step(Math.min(delta,.065),delta);
       idleSeconds+=delta;
       if(idleSeconds>=interaction.recovery)reset();
     }
     u.offset.value=displacement.read.texture;
+    u.trailMap.value=trail.read.texture;
     bgWarp.value=+(fluid==='F01');u.fullWarp.value=+(fluid==='F04');
     u.clock.value=t;
     const diagonal=Math.hypot(1,h/w)*.5;

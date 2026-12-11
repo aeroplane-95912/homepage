@@ -1,6 +1,6 @@
 import {extrudedGlyph} from './ribbon-type.js?v=41';
 import {lights,fluids} from './studio-options.js';
-import {createForest} from './forest.js?v=44';
+import {createForest} from './forest.js?v=45';
 import {forestSettings} from './forest-settings.js';
 import {createGallery} from './gallery.js?v=29';
 import * as T from 'three';
@@ -27,7 +27,8 @@ export async function createFlight(hero,settings,preview) {
   const controls=[
     ['size','文字サイズ',75,145,121],['weight','線の太さ',75,165,104],['corner','角ばり',0,100,100],
     ['float','揺れ幅',0,180,87],['speed','揺れの速さ',0,200,179],['tilt','揺れの傾き',0,180,180],
-    ['gloss','光沢',0,100,74],
+    ['gloss','光沢',0,100,74],['depth','押し出しの厚み',10,300,100],
+    ['power','反射光量',20,900,360],
     ['radius','カーソルの半径',1,12,4,'%'],
     ['recovery','白に戻る時間',.3,4,1.2,'秒',.1]
   ];
@@ -99,10 +100,10 @@ export async function createFlight(hero,settings,preview) {
   reflections.mapping=T.EquirectangularReflectionMapping;reflections.colorSpace=T.SRGBColorSpace;
   const pmrem=new T.PMREMGenerator(renderer);let reflected;
   function setLight(option){
-    rig.rotation.y=option.rotation;
+    rig.rotation.y=option.rotation;rig.userData.option=option;
     ctx.fillStyle='#1d2225';ctx.fillRect(0,0,512,256);
     [[280,32,18,176],[24,20,90,160],[335,65,90,70]].forEach(([x,y,w,h],i)=>{
-      rig.children[i].intensity=option.powers[i];
+      rig.children[i].intensity=option.powers[i]*type.power/100;
       ctx.fillStyle=new T.Color(colors[i]).multiplyScalar(option.powers[i]/7).getStyle();
       const card=(x+option.rotation/6.283*512+512)%512;
       const tint=ctx.fillStyle;
@@ -115,7 +116,7 @@ export async function createFlight(hero,settings,preview) {
         ctx.fillStyle=tint;ctx.fillRect(left+w+5,y+12,3,h*.82);
       }
     });
-    reflections.needsUpdate=true;reflected?.dispose();reflected=pmrem.fromEquirectangular(reflections);sculpture.environment=reflected.texture;
+    reflections.needsUpdate=true;reflected?.dispose();reflected=pmrem.fromEquirectangular(reflections);sculpture.environment=reflected.texture;sculpture.environmentIntensity=type.power/100;
   }
   setLight(lighting);
   if(preview){
@@ -139,6 +140,10 @@ export async function createFlight(hero,settings,preview) {
       input.oninput=()=>{
         type[id]=input.valueAsNumber;
         caption.textContent=title+' '+input.value+unit;
+        if(id==='power'){
+          sculpture.environmentIntensity=type.power/100;
+          rig.children.forEach((light,i)=>light.intensity=rig.userData.option.powers[i]*type.power/100);
+        }
         if(id==='gloss')letters.forEach(l=>l.userData.steel.roughness=.43-type.gloss*.0036);
         if(id==='corner'||id==='weight')letters.forEach((letter,i)=>{
           const old=letter.userData.ribbon;
@@ -216,7 +221,7 @@ export async function createFlight(hero,settings,preview) {
       const row=(i-1.5)*.156*aspect+rowOffset;
       letter.geometry=letter.userData.ribbon;letter.material=letter.userData.steel;
       const startScale=base*letter.userData.flat.boundingBox.max.y/letter.geometry.boundingBox.max.y;
-      const scale=lerp(startScale,finalScale,grow);letter.scale.set(scale,scale,scale*lerp(.007,1,grow));
+      const scale=lerp(startScale,finalScale,grow);letter.scale.set(scale,scale,scale*lerp(.007,type.depth/100,grow));
       letter.position.set(lerp(row+aspect*(outward*Math.cos(dir)-bend*Math.sin(dir)),0,pull),
         lerp(outward*Math.sin(dir)+bend*Math.cos(dir),top-sizes[i]/2,pull),
         lerp(.46*Math.sin(theta+(i%2)*Math.PI),0,pull));
