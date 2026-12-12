@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Work — 目崎 奏介</title>
+  <link rel="icon" href="assets/favicon.svg">
+  <link rel="stylesheet" href="portfolio.css?v=49">
+</head>
+<body class="folio" id="top">
+  <header class="mast">
+    <a class="brand" href="./" aria-label="目崎奏介 トップ">MESAKI SOSUKE</a>
+    <nav class="menu" aria-label="メイン"><a href="work.html" aria-current="page">Work</a><a href="profile.html">Profile</a><a href="contact.html">Contact</a></nav>
+  </header>
+  <main>
+    <div class="title-row"><h1>Work</h1>
+      <div class="filters" aria-label="作品の種類" role="group">
+        <button aria-pressed="true" data-filter="all">All</button>
+        <button aria-pressed="false" data-filter="poster">Poster</button>
+        <button aria-pressed="false" data-filter="drawing">Drawing</button>
+        <button aria-pressed="false" data-filter="logo">Logo</button>
+      </div>
+    </div>
+    <section class="works" aria-label="作品一覧"></section>
+    <dialog aria-labelledby="piece">
+      <div class="tools"><h2 id="piece"></h2><button id="close" aria-label="閉じる">×</button></div>
+      <div class="viewer"><img id="large" alt=""></div>
+      <div class="tools">
+        <button id="prev" aria-label="前の画像">←</button>
+        <div aria-live="polite" id="position"></div>
+        <button id="next" aria-label="次の画像">→</button>
+      </div>
+    </dialog>
+    <script type="module" src="work.js"></script>
+  </main>
+  <footer><span>© MESAKI SOSUKE</span><a href="#top">Back to top ↑</a></footer>
+</body>
+</html>

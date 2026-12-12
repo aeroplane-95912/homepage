@@ -1,6 +1,7 @@
+import {motions as trails} from './trail-motion.js';
 import {extrudedGlyph} from './ribbon-type.js?v=41';
 import {lights,fluids} from './studio-options.js';
-import {createForest} from './forest.js?v=47';
+import {createForest} from './forest.js?v=49';
 import {forestSettings} from './forest-settings.js';
 import {createGallery} from './gallery.js?v=29';
 import * as T from 'three';
@@ -33,7 +34,7 @@ export async function createFlight(hero,settings,preview) {
     ['recovery','白に戻る時間',.1,12,.8,'秒',.1]
   ];
   const params=new URLSearchParams(location.search);
-  const type={};
+  const type={trail:trails.find(([id])=>id===params.get('trail'))?.[0] || ''};
   for(const [id,,min,max,initial] of controls){
     const value=params.get(id);
     type[id]=value!==null && value!=='' && Number.isFinite(+value) ? T.MathUtils.clamp(+value,min,max) : initial;
@@ -156,7 +157,21 @@ export async function createFlight(hero,settings,preview) {
       };
       label.append(caption,input);panel.append(label);
     }
-    const gallery=document.createElement('a');gallery.href='cursor.html';gallery.textContent='カーソル50案を比較';panel.append(gallery);
+    const trailLabel=document.createElement('label');
+    const trailSelect=document.createElement('select');
+    trailSelect.add(new Option('マーブリング',''));
+    for(const [id,title] of trails)trailSelect.add(new Option(id+' '+title,id));
+    trailSelect.value=type.trail;
+    trailSelect.onchange=()=>{
+      forest.changeMotion(trailSelect.value);
+      const url=new URL(location.href);
+      if(type.trail)url.searchParams.set('trail',type.trail);
+      else url.searchParams.delete('trail');
+      history.replaceState(null,'',url);
+    };
+    trailLabel.append('カーソルの動き',trailSelect);
+    panel.append(trailLabel);
+    const gallery=document.createElement('a');gallery.href='cursor.html';gallery.textContent='カーソル60案を比較';panel.append(gallery);
     hero.append(panel);
   }
   const eye=letters[0], hat=new T.Group();

@@ -1,3 +1,4 @@
+import {createTrail,motions} from './trail-motion.js';
 const families=[
  ['白の透過','薄氷 霞 乳白 磨りガラス 透明窓'],
  ['グラデーション','柔らかな中心 輪の光 片側の影 二重の暈 光の帯'],
@@ -46,5 +47,54 @@ families.forEach(([family,names],f)=>{filter.add(new Option(family));names.split
 let frame=0,start=null;
 function animate(){if(!frame)frame=requestAnimationFrame(t=>{frame=0;let busy=false;for(const card of cards){if(card.el.hidden)continue;if(start!==null){const n=Math.min(58,Math.floor((t-start)/14));draw(card,Array.from({length:n},(_,i)=>{const p=demo(i);p[3]=start+i*14;return p}),t)}else if(card.points.length){card.points=card.points.filter(p=>p[3]+800>t);draw(card,card.points,t);busy||=!!card.points.length}}if(start!==null&&t-start>1650)start=null;if(start!==null||busy)animate()})}
 filter.onchange=()=>cards.forEach(c=>c.el.hidden=filter.selectedIndex!==0&&filter.selectedIndex!==c.f+1);
-document.querySelector('button').onclick=()=>{start=performance.now();animate()};
+const studies=[];
+function play(study){
+  const {trail,id}=study;
+  trail.reset();
+  cancelAnimationFrame(study.frame);
+  const start=performance.now();
+  let index=0;
+  function render(now){
+    while(index<92 && index*10<=now-start){
+      const t=index/91;
+      trail.add(40+640*t,168+67*Math.sin(t*6.4),start+index*10,50);
+      index++;
+    }
+    if(trail.draw(id,now,50,800) || index<92)study.frame=requestAnimationFrame(render);
+  }
+  render(start);
+}
+for(const [id,title,detail] of motions){
+  const card=document.createElement('article');
+  card.id=id;
+  card.innerHTML=`<canvas width="720" height="340"></canvas>
+    <h2><a href="#${id}">${id} · ${title}</a><button>再生 ↻</button></h2>
+    <p>${detail}</p><a href="./?preview=design&trail=${id}">3D文字と試す ↗</a>`;
+  document.querySelector('#studies').append(card);
+  const canvas=card.querySelector('canvas');
+  const trail=createTrail(canvas,photo);
+  const study={trail,id};
+  studies.push(study);
+  card.querySelector('button').onclick=()=>play(study);
+  function follow(now){
+    if(trail.draw(id,now,50,800)) study.frame=requestAnimationFrame(follow);
+  }
+  canvas.onpointerenter=()=>{cancelAnimationFrame(study.frame);trail.reset()};
+  canvas.onpointerleave=()=>trail.leave();
+  canvas.onpointermove=e=>{
+    const rect=canvas.getBoundingClientRect();
+    trail.add((e.clientX-rect.left)*720/rect.width,(e.clientY-rect.top)*340/rect.height,performance.now(),50);
+    cancelAnimationFrame(study.frame);
+    study.frame=requestAnimationFrame(follow);
+  };
+  for(let i=0;i<92;i++)trail.add(40+640*i/91,168+67*Math.sin(i/91*6.4),i*7,50);
+  trail.draw(id,650,50,800);
+}
+document.querySelector('#replay').onclick=()=>{
+  start=performance.now();
+  animate();
+  studies.forEach(play);
+};
+filter.addEventListener('change',()=>{document.querySelector('#moving').hidden=filter.selectedIndex!==0});
+
 if(location.hash)document.getElementById(location.hash.slice(1))?.scrollIntoView();

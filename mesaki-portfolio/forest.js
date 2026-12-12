@@ -1,3 +1,4 @@
+import {createTrail} from './trail-motion.js';
 import * as T from 'three';
 import {forestSettings as c} from './forest-settings.js';
 
@@ -12,6 +13,29 @@ function pair(w,h){
 }
 export async function createForest(renderer,hero,proofImage,fluid,interaction){
   const photo=await new T.TextureLoader().loadAsync(proofImage || c.image);
+  let customTrail, customTexture;
+  function changeMotion(id) {
+    interaction.trail=id;
+    if (id && !customTrail) {
+      const canvas=document.createElement('canvas');
+      customTrail=createTrail(canvas,photo.image);
+      customTexture=new T.CanvasTexture(canvas);
+      customTexture.generateMipmaps=false;
+      customTexture.minFilter=T.LinearFilter;
+      resizeTrail();
+    }
+    customTrail?.reset();
+    if(customTexture)customTexture.needsUpdate=true;
+    u.useTrail.value=id ? 1 : 0;
+    u.pattern.value=customTexture || null;
+    reset();
+  }
+  function resizeTrail() {
+    if(!customTrail || !w || !h) return;
+    const scale=Math.min(1,1600/Math.max(w,h));
+    customTrail.resize(Math.round(w*scale),Math.round(h*scale));
+    customTexture.needsUpdate=true;
+  }
   const geometry=new T.PlaneGeometry(2,2), quad=new T.Mesh(geometry);
   const screen=new T.Scene();screen.add(quad);
   const ortho=new T.Camera();
@@ -24,6 +48,7 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
   for(const k of ['field','source','omega','rhs','frame','offset','trailMap']) uniform(k,null);
   for(const k of ['texel','metric','size','from','to','force'])uniform(k,new T.Vector2());
   for(const k of ['dt','clock','radius','front','density','light','drive','restore','elapsed'])uniform(k,0);
+  uniform('pattern',null);uniform('useTrail',0);
   uniform('photo',photo);uniform('photoAspect',photo.image.width/photo.image.height);
   const mat=body=>new T.ShaderMaterial({uniforms:u,vertexShader:vertex,fragmentShader:pre+sample+body,depthTest:false,depthWrite:false});
   const advect=mat(`void main(){vec2 v=vel(uvp);gl_FragColor=vec4(vel(uvp-dt*v/metric)*exp(-dt*${c.velocityDecay}),0.,1.);}`);
@@ -51,8 +76,13 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
   const project=mat('void main(){'+derivatives+'gl_FragColor=vec4(texture2D(source,uvp).xy-.5*vec2(r.x-l.x,t.x-b.x),0.,1.);}');
   const transport=mat(`uniform float drive,restore;void main(){vec2 v=vel(uvp);vec2 d=texture2D(source,clamp(uvp-dt*v/metric,0.,1.)).xy;
     gl_FragColor=vec4(clamp(d*exp(-dt*restore)+v*dt*drive,-.8,.8),0.,1.);}`);
-  const background=proofImage ? mat(`uniform sampler2D photo;uniform vec2 size;uniform float photoAspect;
+  const background=proofImage ? mat(`uniform sampler2D photo,pattern;uniform vec2 size;uniform float photoAspect,useTrail;
     void main(){float ratio=size.x/size.y/photoAspect;
+      if(useTrail>.5){
+        vec4 ink=texture2D(pattern,uvp);
+        gl_FragColor=vec4(mix(vec3(1.),ink.rgb,ink.a),1.);
+        return;
+      }
       vec3 painting=texture2D(photo,(uvp-.5)*min(vec2(1.),vec2(ratio,1./ratio))+.5).rgb;
       gl_FragColor=vec4(mix(vec3(1.),painting,exposureMask),1.);}`) : mat(`uniform sampler2D photo;uniform vec2 size;uniform float photoAspect,clock,front,density,light;
     float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -119,18 +149,24 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
     for(const target of [trail.read,trail.write,velocity.read,velocity.write,pressure.read,pressure.write,displacement.read,displacement.write,divergence,curl])target.setSize(nx,ny);
     u.texel.value.set(1/nx,1/ny);
     const buffer=renderer.getDrawingBufferSize(new T.Vector2());composite.setSize(buffer.x,buffer.y);
-    camera.aspect=w/h;camera.updateProjectionMatrix();reset();
+    resizeTrail();camera.aspect=w/h;camera.updateProjectionMatrix();reset();
   }
   hero.addEventListener('pointermove',event=>{
     if(!hero.classList.contains('neon') || hero.querySelector('canvas.hat-scene')?.hidden){previous=null;return;}
     const rect=hero.getBoundingClientRect();
     const point=new T.Vector2((event.clientX-rect.left)/rect.width,1-(event.clientY-rect.top)/rect.height);
+    if(interaction.trail){
+      const surface=customTexture.image;
+      const radius=Math.min(surface.width,surface.height)*interaction.radius/100;
+      customTrail.add(point.x*surface.width,(1-point.y)*surface.height,performance.now(),radius);
+      return;
+    }
     if(previous){const delta=point.clone().sub(previous.point).multiply(u.metric.value);
       const speed=delta.length()/Math.max(.008,(event.timeStamp-previous.time)/1000);
       if(delta.lengthSq()>0){queue.push([previous.point,point,delta.multiplyScalar(c.strength*(.45+Math.min(1.7,speed))) ]);idleSeconds=0;}
     }previous={point,time:event.timeStamp};
   });
-  hero.addEventListener('pointerleave',()=>{previous=null;});
+  hero.addEventListener('pointerleave',()=>{previous=null;customTrail?.leave();});
   function step(dt,elapsed){
     u.elapsed.value=elapsed/interaction.recovery;swapPass(ageTrail,trail);
     u.dt.value=dt;
@@ -152,6 +188,13 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
       step(Math.min(delta,.065),delta);
       idleSeconds+=delta;
       if(idleSeconds>=interaction.recovery)reset();
+    }
+    if(interaction.trail){
+      const surface=customTexture.image;
+      const radius=Math.min(surface.width,surface.height)*interaction.radius/100;
+      if(customTrail.draw(interaction.trail,performance.now(),radius,interaction.recovery*1000)){
+        customTexture.needsUpdate=true;
+      }
     }
     u.offset.value=displacement.read.texture;
     u.trailMap.value=trail.read.texture;
@@ -187,5 +230,6 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
   }
   const clipPlanes=[new T.Plane(new T.Vector3(0,0,-1),4)];
   renderer.localClippingEnabled=true;
-  return {draw,reset,switchFluid,bindKanji:m=>deform(m,warpKanji)};
+  if(interaction.trail)changeMotion(interaction.trail);
+  return {draw,reset,changeMotion,switchFluid,bindKanji:m=>deform(m,warpKanji)};
 }
