@@ -25,12 +25,12 @@ function position(time, aspect) {
 export async function createFlight(hero,settings,preview) {
   const lighting=settings.light,fluid=settings.fluid.id;
   const controls=[
-    ['size','文字サイズ',25,400,121],['weight','線の太さ',75,165,104],['corner','角ばり',0,100,100],
-    ['float','揺れ幅',0,1000,87],['speed','揺れの速さ',0,1000,179],['tilt','揺れの傾き',0,1000,180],
-    ['gloss','光沢',0,100,74],['depth','押し出しの厚み',5,1000,100],
-    ['power','反射光量',0,2500,360],
-    ['radius','カーソルの半径',1,40,4,'%'],
-    ['recovery','白に戻る時間',.1,12,1.2,'秒',.1]
+    ['size','文字サイズ',25,400,139],['weight','線の太さ',75,165,92],['corner','角ばり',0,100,100],
+    ['float','揺れ幅',0,1000,83],['speed','揺れの速さ',0,1000,258],['tilt','揺れの傾き',0,1000,396],
+    ['gloss','光沢',0,100,100],['depth','押し出しの厚み',5,1000,290],
+    ['power','反射光量',0,2500,2500],
+    ['radius','カーソルの半径',1,40,15,'%'],
+    ['recovery','白に戻る時間',.1,12,.8,'秒',.1]
   ];
   const params=new URLSearchParams(location.search);
   const type={};
@@ -156,6 +156,7 @@ export async function createFlight(hero,settings,preview) {
       };
       label.append(caption,input);panel.append(label);
     }
+    const gallery=document.createElement('a');gallery.href='cursor.html';gallery.textContent='カーソル50案を比較';panel.append(gallery);
     hero.append(panel);
   }
   const eye=letters[0], hat=new T.Group();

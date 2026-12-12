@@ -11,7 +11,7 @@ export const motions=[['基準の広がり',62],['小さな広がり',43],['広�
   [740,530,960].map((ms,j)=>({id:padded('M',i*3+j),name,detail:radius+'px · '+ms+'ms',radius,ms})));
 export function selection(params){
   const pick=(key,items,initial)=>items.find(item=>item.id===params.get(key))||items[initial];
-  return {bg:pick('bg',backgrounds,2),sound:pick('sound',sounds,2),motion:pick('motion',motions,9),light:pick('light',lights,15),fluid:pick('fluid',fluids,0)};
+  return {bg:pick('bg',backgrounds,2),sound:pick('sound',sounds,2),motion:pick('motion',motions,9),light:pick('light',lights,10),fluid:pick('fluid',fluids,0)};
 }
 export function landingClip(context,spec){
   const clip=context.createBuffer(1,Math.ceil(context.sampleRate*.06),context.sampleRate);
