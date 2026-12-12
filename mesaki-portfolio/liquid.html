@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="assets/favicon.svg">
+  <link rel="stylesheet" href="portfolio.css?v=50">
+  <title>液体の50案 — 目崎 奏介</title>
+  <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
+  <style>
+    .folio{background:#ece9e2}
+    .mast a{font-weight:800}
+    .folio h1{font-size:clamp(56px,8vw,128px);margin-bottom:.38em;line-height:1.04;letter-spacing:-.045em}
+    .bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#ece9e2;position:sticky;top:0;padding:12px 0;z-index:1}
+    select,.folio .bar button{border:1px solid #222;color:#222;background:none;min-height:40px;font:inherit;padding:4px 14px;border-radius:24px}
+    .folio .bar button:hover,.folio .bar button[aria-pressed=true]{color:white;background:#131512}
+    .bar output{margin-left:auto}
+    .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:26px 16px;margin-top:20px}
+    article{min-width:0;scroll-margin-top:115px;border-top:1px solid #9b9994}
+    article:target{border-color:#15803f}
+    canvas{width:100%;display:block;cursor:crosshair;touch-action:none}
+    .info{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:14px}
+    .info a:first-child{font-weight:800;font-size:16px}
+    .info button{margin-left:auto;font-size:20px}
+    .info a:last-child{color:#0f7238}
+    .folio .save[aria-pressed=true]{color:#13753d}
+    @media(max-width:640px){.bar{gap:6px;font-size:13px}.bar output{display:none}.mast{font-size:12px}.info{gap:7px}}
+  </style>
+</head>
+<body class="folio" id="top">
+  <header class="mast"><a href="./">MESAKI SOSUKE</a><a href="cursor.html">前の60案 ↗</a></header>
+  <main>
+    <h1>Liquid Studies</h1>
+    <p>液体の動きと消え方を50案から比較。絵をなぞるか、↻ で再生できます。</p>
+    <div class="bar">
+      <select aria-label="系統を選択"><option value="">全系統</option></select>
+      <button id="play">一斉再生</button>
+      <button id="saved" aria-pressed="false">★ 候補</button>
+      <output></output>
+    </div>
+    <section class="grid" aria-label="液体の比較"></section>
+    <p id="empty" hidden>作品名の横の ☆ で候補を保存できます。</p>
+  </main>
+  <footer><a href="./?preview=design">調整ページへ</a><a href="#top">Back to top ↑</a></footer>
+  <script type="module" src="liquid-studio.js"></script>
+</body>
+</html>

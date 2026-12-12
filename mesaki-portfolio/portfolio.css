@@ -79,3 +79,7 @@ body:has(dialog[open]){overflow:hidden}
  .site-header .replay{position:absolute;left:var(--outer);top:56px;margin:0}
  .site-header .wordmark{max-width:96px;line-height:1.2}
 }
+
+body:has(.hero.neon) .site-header .menu,.hero.neon .scroll-cue{background:transparent}
+.hero.is-complete .studio-controls{max-height:32dvh;overflow:auto}
+.hero.is-complete .studio-controls a{align-self:center;text-decoration:underline}

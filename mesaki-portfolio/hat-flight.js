@@ -1,7 +1,8 @@
-import {motions as trails} from './trail-motion.js';
+import {liquids} from './liquid.js';
+import {motions as originalTrails} from './trail-motion.js';
 import {extrudedGlyph} from './ribbon-type.js?v=41';
 import {lights,fluids} from './studio-options.js';
-import {createForest} from './forest.js?v=49';
+import {createForest} from './forest.js?v=50';
 import {forestSettings} from './forest-settings.js';
 import {createGallery} from './gallery.js?v=29';
 import * as T from 'three';
@@ -25,7 +26,11 @@ function position(time, aspect) {
 
 export async function createFlight(hero,settings,preview) {
   const lighting=settings.light,fluid=settings.fluid.id;
+  const trails=[...liquids,...originalTrails];
   const controls=[
+    ['paper','白の色味',0,250,100],
+    ['marquee','英文の速度',0,500,100],
+    ['typeSize','英文の大きさ',20,220,100],
     ['size','文字サイズ',25,400,139],['weight','線の太さ',75,165,92],['corner','角ばり',0,100,100],
     ['float','揺れ幅',0,1000,83],['speed','揺れの速さ',0,1000,258],['tilt','揺れの傾き',0,1000,396],
     ['gloss','光沢',0,100,100],['depth','押し出しの厚み',5,1000,290],
@@ -171,7 +176,7 @@ export async function createFlight(hero,settings,preview) {
     };
     trailLabel.append('カーソルの動き',trailSelect);
     panel.append(trailLabel);
-    const gallery=document.createElement('a');gallery.href='cursor.html';gallery.textContent='カーソル60案を比較';panel.append(gallery);
+    const gallery=document.createElement('a');gallery.href='liquid.html';gallery.textContent='液体50案を比較';panel.append(gallery);
     hero.append(panel);
   }
   const eye=letters[0], hat=new T.Group();
