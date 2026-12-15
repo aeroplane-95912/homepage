@@ -92,3 +92,23 @@ body:has(.hero.neon.has-vortex) .site-header .replay{margin-left:0}
 @media(max-width:860px){
  body:has(.hero.neon.has-vortex) .site-header :is(.wordmark,.replay){width:104px;max-width:104px}
 }
+
+.studio-controls.type-only > :not(.type-tools,.type-panel){display:none}
+.studio-controls .type-tools,.studio-controls .type-panel{display:flex;gap:8px;flex-wrap:wrap;width:100%;align-items:center}
+.studio-controls .type-tools button{font:inherit;color:inherit;background:transparent;border:1px solid #ffffff66;padding:5px 8px;cursor:pointer}
+.studio-controls .type-tools button:first-child{background:#f6f5f1;color:#111}
+.studio-controls .type-tools input{width:32px;padding:0;cursor:pointer}
+.studio-controls .type-panel{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));row-gap:5px}
+.studio-controls .type-panel input{width:100%;min-width:0;margin:0;accent-color:#aaff96}
+.hero.is-complete .studio-controls.type-only{max-width:min(94vw,775px);padding:12px}
+@media(max-width:540px){
+  .studio-controls .type-tools{gap:4px}
+  .studio-controls .type-tools button{padding:5px;font-size:11px}
+}
+.studio-controls.is-collapsed > :not(.type-tools),
+.studio-controls.is-collapsed .type-tools > :not(:last-child){display:none}
+.hero.is-complete .studio-controls.is-collapsed{padding:6px}
+@media(max-width:540px){
+  .hero.is-complete .studio-controls.type-only:not(.is-collapsed){max-height:39dvh;padding:8px}
+  .studio-controls .type-tools button{font-size:10px;padding-inline:4px}
+}

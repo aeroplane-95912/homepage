@@ -1,9 +1,10 @@
+import {typeControls,typeColor} from './spiral-text.js';
 import {presets,readVortex,writeVortex} from './vortex-presets.js';
 import {liquids} from './liquid.js';
 import {motions as originalTrails} from './trail-motion.js';
 import {extrudedGlyph} from './ribbon-type.js?v=41';
 import {lights,fluids} from './studio-options.js';
-import {createForest} from './forest.js?v=51';
+import {createForest} from './forest.js?v=52';
 import {forestSettings} from './forest-settings.js';
 import {createGallery} from './gallery.js?v=29';
 import * as T from 'three';
@@ -30,8 +31,7 @@ export async function createFlight(hero,settings,preview) {
   const trails=[...liquids,...originalTrails];
   const controls=[
     ['paper','白の色味',0,250,100],
-    ['marquee','英文の速度',0,500,100],
-    ['typeSize','英文の大きさ',20,220,100],
+    ...typeControls,
     ['size','文字サイズ',25,400,139],['weight','線の太さ',75,165,92],['corner','角ばり',0,100,100],
     ['float','揺れ幅',0,1000,83],['speed','揺れの速さ',0,1000,258],['tilt','揺れの傾き',0,1000,396],
     ['gloss','光沢',0,100,100],['depth','押し出しの厚み',5,1000,290],
@@ -41,6 +41,7 @@ export async function createFlight(hero,settings,preview) {
   ];
   const params=new URLSearchParams(location.search);
   const type={trail:trails.find(([id])=>id===params.get('trail'))?.[0] || ''};
+  type.typeColor=/^[a-f0-9]{6}$/i.test(params.get('typeColor'))?params.get('typeColor'):typeColor;
   type.vortex=params.get('vortex')==='paper'?null:readVortex(params);
   hero.classList.toggle('has-vortex',Boolean(type.vortex));
   for(const [id,,min,max,initial] of controls){
@@ -142,6 +143,65 @@ export async function createFlight(hero,settings,preview) {
       };
       panel.append(field);
     }
+    const textPanel=document.createElement('section');
+    textPanel.className='type-panel';
+    textPanel.ariaLabel='英文の調整';
+    const toolbar=document.createElement('div');
+    toolbar.className='type-tools';
+    const toggle=document.createElement('button');
+    const collapse=document.createElement('button');
+    collapse.textContent='隠す';
+    collapse.onclick=()=>{
+      const hidden=panel.classList.toggle('is-collapsed');
+      collapse.textContent=hidden?'調整を表示':'隠す';
+      collapse.ariaExpanded=String(!hidden);
+      panel.scrollTop=0;
+    };
+    const reset=document.createElement('button');
+    const copy=document.createElement('button');
+    const color=document.createElement('input');
+    color.type='color';color.ariaLabel='英文の色';color.value='#'+type.typeColor;
+    color.oninput=()=>{
+      type.typeColor=color.value.slice(1);
+      const url=new URL(location.href);
+      url.searchParams.set('typeColor',type.typeColor);
+      history.replaceState(null,'',url);
+      if(active)render();
+    };
+    reset.textContent='英文をリセット';
+    reset.onclick=()=>{
+      const url=new URL(location.href);
+      for(const [id,title,,,initial] of typeControls){
+        const input=textPanel.querySelector('[name="'+id+'"]');
+        type[id]=initial;input.value=initial;
+        input.previousElementSibling.textContent=title+' '+initial+'%';
+        url.searchParams.delete(id);
+      }
+      type.typeColor=typeColor;
+      color.value='#'+typeColor;
+      url.searchParams.delete('typeColor');
+      history.replaceState(null,'',url);
+      if(active)render();
+    };
+    copy.textContent='設定URLをコピー';
+    copy.onclick=async()=>{
+      const url=new URL(location.href);
+      url.searchParams.set('edit','type');
+      try{
+        await navigator.clipboard.writeText(url.href);
+        copy.textContent='コピーしました';
+        setTimeout(()=>copy.textContent='設定URLをコピー',1400);
+      }catch{window.prompt('設定URL',url.href)}
+    };
+    const showType=on=>{
+      panel.classList.toggle('type-only',on);
+      toggle.textContent=on?'すべての調整':'英文を調整';
+      toggle.ariaPressed=String(on);
+      panel.scrollTop=0;
+    };
+    toggle.onclick=()=>showType(!panel.classList.contains('type-only'));
+    showType(params.get('edit')==='type');
+    toolbar.append(toggle,color,reset,copy,collapse);
     for(const [id,title,min,max,,unit='%',step=1] of controls){
       const label=document.createElement('label'),input=document.createElement('input'),caption=document.createElement('span');
       input.type='range';input.step=step;input.min=min;input.max=max;input.value=type[id];input.setAttribute('aria-label',title);
@@ -163,7 +223,9 @@ export async function createFlight(hero,settings,preview) {
         const url=new URL(location.href);url.searchParams.set(id,input.value);history.replaceState(null,'',url);
         if(active)render();
       };
-      label.append(caption,input);panel.append(label);
+      input.name=id;
+      label.append(caption,input);
+      (typeControls.some(([key])=>key===id)?textPanel:panel).append(label);
     }
     const trailLabel=document.createElement('label');
     const trailSelect=document.createElement('select');
@@ -207,7 +269,7 @@ export async function createFlight(hero,settings,preview) {
       reflectPreset();
       if(active)render();
     };
-    panel.prepend(presetLabel,editor,adjust);
+    panel.prepend(toolbar,textPanel,presetLabel,editor,adjust);
     reflectPreset();
     const gallery=document.createElement('a');gallery.href='liquid.html';gallery.textContent='液体50案を比較';panel.append(gallery);
     hero.append(panel);
@@ -344,11 +406,12 @@ export async function createFlight(hero,settings,preview) {
     cancelAnimationFrame(frame);active=false;playing=false;canvas.hidden=true;
   }
   stop();
-  return {stop,start(still, landedAt=performance.now()) {
+  return {stop,start(still, landedAt=performance.now(), direct=false) {
     landingTime=landedAt;stillFrame=still;forest.reset();
     stop();floatPhase=0;time=0;hit=null;active=true;playing=!still;
     letters.forEach(letter=>{letter.geometry=letter.userData.flat;letter.rotation.set(0,0,0);letter.material=ink;});hat.visible=playing;canvas.hidden=false;
-    if(still && preview){hit={time:0};time=3;hat.visible=true;}
+    forest.resetText();
+    if((still || direct) && preview){hit={time:0};time=direct?16.2:3;hat.visible=true;}
     dimensions();render();
     previous=performance.now();
     if(playing) frame=requestAnimationFrame(tick);

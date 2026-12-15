@@ -1,3 +1,4 @@
+import {createSpiralText} from './spiral-text.js';
 import {createVortex} from './vortex.js';
 import {createInk,liquids} from './liquid.js';
 import {createTrail} from './trail-motion.js';
@@ -18,35 +19,7 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
   let customTrail, customTexture, ink;
   const paper=new T.Vector3();
   const vortex=createVortex();
-  const message=document.createElement('canvas');
-  const print=message.getContext('2d');
-  const phrase='Live in the world.Love the world.';
-  const font='bold 248px Arial, sans-serif';
-  print.font=font;
-  print.letterSpacing='-14px';
-  const bounds=print.measureText(phrase);
-  message.width=Math.ceil(bounds.width+100);
-  message.height=320;
-  print.font=font;
-  print.letterSpacing='-14px';
-  print.fillStyle='#121214';
-  print.fillText(phrase,28,160+(bounds.actualBoundingBoxAscent-bounds.actualBoundingBoxDescent)/2);
-  const words=new T.CanvasTexture(message);
-  words.wrapS=T.RepeatWrapping;
-  const line=new T.ShaderMaterial({
-    transparent:true,depthTest:false,depthWrite:false,vertexShader:vertex,
-    uniforms:{words:{value:words},span:{value:new T.Vector2()},positionX:{value:0}},
-    fragmentShader:`varying vec2 uvp;
-      uniform sampler2D words;
-      uniform vec2 span;
-      uniform float positionX;
-      void main(){
-        vec2 coord=(uvp-.5)*span+vec2(positionX,.5);
-        if(coord.y<0.||coord.y>1.)discard;
-        gl_FragColor=texture2D(words,coord);
-      }`
-  });
-  let scroll=0;
+  const text=createSpiralText();
 
   function changeMotion(id) {
     interaction.trail=id;
@@ -269,12 +242,9 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
          ink.update(interaction.trail,performance.now(),w,h,interaction.radius/100,interaction.recovery*1000)){
         pass(ink.material,composite);
       }
-      const em=Math.min(w*.17,h*.33)*interaction.typeSize/100;
-      const pixels=message.width*em/248;
-      scroll=(scroll+delta*.063*w/pixels*interaction.marquee/100)%1;
-      line.uniforms.span.value.set(w/pixels,h/(message.height*em/248));
-      line.uniforms.positionX.value=.15+scroll;
-      pass(line,composite);
+      text.update(w,h,still ? 0 : delta,interaction);
+      renderer.setRenderTarget(composite);
+      renderer.render(text.scene,ortho);
     }else{
       renderer.setClearColor(0xffffff);renderer.clear();renderer.setClearColor(0);
     }
@@ -298,5 +268,5 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
   const clipPlanes=[new T.Plane(new T.Vector3(0,0,-1),4)];
   renderer.localClippingEnabled=true;
   if(interaction.trail)changeMotion(interaction.trail);
-  return {draw,reset,changeMotion,switchFluid,bindKanji:m=>deform(m,warpKanji)};
+  return {draw,reset,resetText:text.reset,changeMotion,switchFluid,bindKanji:m=>deform(m,warpKanji)};
 }

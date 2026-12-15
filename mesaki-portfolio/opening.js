@@ -53,7 +53,7 @@ function playSwitch(buffer) {
 const icon = new Image();
 icon.src = document.querySelector('link[rel="icon"]').href;
 let flight;
-const flightReady = import('./hat-flight.js?v=51').then(module=>module.createFlight(hero,proof,preview)).then(scene=>{flight=scene;});
+const flightReady = import('./hat-flight.js?v=52').then(module=>module.createFlight(hero,proof,preview)).then(scene=>{flight=scene;});
 const resources = [
   flightReady,
   loadPainting(),
@@ -142,7 +142,7 @@ function draw(time) {
 }
 let landedAt=0;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-function finish(still = true) {
+function finish(still = true, direct = false) {
   enter.hidden=true;
   enter.onclick=null;
   cancelAnimationFrame(frame);
@@ -153,7 +153,7 @@ function finish(still = true) {
   $('#stage').style.visibility='hidden';
   $('.flight-fallback').hidden=!!flight;
   if(!flight)hero.classList.add('neon');
-  flight?.start(still,landedAt);
+  flight?.start(still,landedAt,direct);
 }
 function replay() {
   cancelAnimationFrame(frame);
@@ -215,4 +215,6 @@ document.querySelectorAll('.replay,.text-replay').forEach(button=>button.onclick
   window.scrollTo({top:0,behavior:'instant'}); replay();
 });
 $('#year').textContent=new Date().getFullYear();
-if (location.hash === '#about') finish(); else replay();
+if (preview && query.get('edit')==='type') {
+  Promise.allSettled(resources).then(()=>finish(reduced.matches,true));
+} else if (location.hash === '#about') finish(); else replay();
