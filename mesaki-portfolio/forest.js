@@ -1,3 +1,4 @@
+import {createVortex} from './vortex.js';
 import {createInk,liquids} from './liquid.js';
 import {createTrail} from './trail-motion.js';
 import * as T from 'three';
@@ -16,6 +17,7 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
   const photo=await new T.TextureLoader().loadAsync(proofImage || c.image);
   let customTrail, customTexture, ink;
   const paper=new T.Vector3();
+  const vortex=createVortex();
   const message=document.createElement('canvas');
   const print=message.getContext('2d');
   const phrase='Live in the world.Love the world.';
@@ -139,6 +141,9 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
     float ratio=size.x/size.y/photoAspect;
     vec3 rgb=texture2D(photo,(uv-.5)*min(vec2(1.),vec2(ratio,1./ratio))+.5).rgb;
     gl_FragColor=vec4(pow(rgb,vec3(.68))*(1.12+.18*hash(cell+42.))*light*grain*visible*weight,1.);}`);
+  const stampOverlay=mat(`uniform sampler2D pattern;
+    void main(){gl_FragColor=texture2D(pattern,uvp);}`);
+  stampOverlay.transparent=true;
   const warpKanji={value:0},warpRing={value:0};
   function switchFluid(mode){
     fluid=mode;warpKanji.value=+(mode==='F02'||mode==='F03');warpRing.value=+(mode==='F02');
@@ -253,7 +258,13 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
       u.front.value=4;u.density.value=1;u.light.value=1;
       const warmth=interaction.paper/100;
       paper.set(1-19*warmth/255,1-22*warmth/255,1-29*warmth/255);
-      pass(background,composite);
+      if(interaction.vortex){
+        const warp=fluid==='F01' ? .72 : 0;
+        pass(vortex.update(interaction.vortex,t,w,h,u.offset.value,warp),composite);
+        if(u.useTrail.value)pass(stampOverlay,composite);
+      }else{
+        pass(background,composite);
+      }
       if(interaction.trail && !u.useTrail.value &&
          ink.update(interaction.trail,performance.now(),w,h,interaction.radius/100,interaction.recovery*1000)){
         pass(ink.material,composite);

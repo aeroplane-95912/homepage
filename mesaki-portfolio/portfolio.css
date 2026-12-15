@@ -83,3 +83,12 @@ body:has(dialog[open]){overflow:hidden}
 body:has(.hero.neon) .site-header .menu,.hero.neon .scroll-cue{background:transparent}
 .hero.is-complete .studio-controls{max-height:32dvh;overflow:auto}
 .hero.is-complete .studio-controls a{align-self:center;text-decoration:underline}
+
+.hero .studio-controls [hidden]{display:none}
+body:has(.hero.neon.has-vortex) .site-header :is(.wordmark,.replay,.menu),
+.hero.has-vortex.neon .scroll-cue{background:#f6f5f1;color:#111;padding-inline:10px}
+body:has(.hero.neon.has-vortex) .site-header .replay{margin-left:0}
+
+@media(max-width:860px){
+ body:has(.hero.neon.has-vortex) .site-header :is(.wordmark,.replay){width:104px;max-width:104px}
+}

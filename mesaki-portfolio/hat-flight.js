@@ -1,8 +1,9 @@
+import {presets,readVortex,writeVortex} from './vortex-presets.js';
 import {liquids} from './liquid.js';
 import {motions as originalTrails} from './trail-motion.js';
 import {extrudedGlyph} from './ribbon-type.js?v=41';
 import {lights,fluids} from './studio-options.js';
-import {createForest} from './forest.js?v=50';
+import {createForest} from './forest.js?v=51';
 import {forestSettings} from './forest-settings.js';
 import {createGallery} from './gallery.js?v=29';
 import * as T from 'three';
@@ -40,6 +41,8 @@ export async function createFlight(hero,settings,preview) {
   ];
   const params=new URLSearchParams(location.search);
   const type={trail:trails.find(([id])=>id===params.get('trail'))?.[0] || ''};
+  type.vortex=params.get('vortex')==='paper'?null:readVortex(params);
+  hero.classList.toggle('has-vortex',Boolean(type.vortex));
   for(const [id,,min,max,initial] of controls){
     const value=params.get(id);
     type[id]=value!==null && value!=='' && Number.isFinite(+value) ? T.MathUtils.clamp(+value,min,max) : initial;
@@ -176,6 +179,36 @@ export async function createFlight(hero,settings,preview) {
     };
     trailLabel.append('カーソルの動き',trailSelect);
     panel.append(trailLabel);
+    const presetLabel=document.createElement('label');
+    const presetMenu=document.createElement('select');
+    presetMenu.ariaLabel='背景';
+    presetLabel.append('背景',presetMenu);
+    for(const item of presets)presetMenu.add(new Option(item.id+' '+item.name,item.id));
+    presetMenu.add(new Option('白地とカーソル','paper'));
+    presetMenu.value=type.vortex?.id ?? 'paper';
+    const editor=document.createElement('a');
+    editor.textContent='背景100案を比較';
+    const adjust=document.createElement('a');
+    adjust.textContent='この背景を調整';
+    editor.href='vortex.html';
+    const paperControl=panel.querySelector('[aria-label="白の色味"]').parentElement;
+    function reflectPreset(){
+      hero.classList.toggle('has-vortex',Boolean(type.vortex));
+      paperControl.hidden=Boolean(type.vortex);
+      adjust.hidden=!type.vortex;
+      if(type.vortex)adjust.href=writeVortex(new URL('vortex.html',location.href),type.vortex);
+    }
+    presetMenu.onchange=()=>{
+      const url=new URL(location.href);
+      for(const key of [...url.searchParams.keys()])if(key.startsWith('vx_'))url.searchParams.delete(key);
+      url.searchParams.set('vortex',presetMenu.value);
+      type.vortex=presetMenu.value==='paper'?null:readVortex(url.searchParams);
+      history.replaceState(null,'',url);
+      reflectPreset();
+      if(active)render();
+    };
+    panel.prepend(presetLabel,editor,adjust);
+    reflectPreset();
     const gallery=document.createElement('a');gallery.href='liquid.html';gallery.textContent='液体50案を比較';panel.append(gallery);
     hero.append(panel);
   }
