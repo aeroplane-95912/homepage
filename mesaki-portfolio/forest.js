@@ -1,9 +1,10 @@
+import {createVeil} from './paper-reveal.js';
 import {createSpiralText} from './spiral-text.js';
-import {createVortex} from './vortex.js';
+import {createVortex} from './vortex.js?v=53';
 import {createInk,liquids} from './liquid.js';
 import {createTrail} from './trail-motion.js';
 import * as T from 'three';
-import {forestSettings as c} from './forest-settings.js';
+import {forestSettings as c} from './forest-settings.js?v=53';
 
 const vertex='varying vec2 uvp;void main(){uvp=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const pre='varying vec2 uvp; uniform sampler2D field,source; uniform vec2 texel,metric; uniform float dt;';
@@ -63,6 +64,8 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
   for(const k of ['texel','metric','size','from','to','force'])uniform(k,new T.Vector2());
   for(const k of ['dt','clock','radius','front','density','light','drive','restore','elapsed'])uniform(k,0);
   uniform('paper',paper);
+  uniform('halo',1);
+  const veil=createVeil(u,vertex);
   uniform('pattern',null);uniform('useTrail',0);
   uniform('photo',photo);uniform('photoAspect',photo.image.width/photo.image.height);
   const mat=body=>new T.ShaderMaterial({uniforms:u,vertexShader:vertex,fragmentShader:pre+sample+body,depthTest:false,depthWrite:false});
@@ -77,7 +80,7 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
   const stampTrail=mat(`uniform vec2 from,to;uniform float radius;
     void main(){vec2 ab=(to-from)*metric, ap=(uvp-from)*metric;
     float d=length(ap-ab*clamp(dot(ap,ab)/max(dot(ab,ab),1.e-8),0.,1.));
-    float coverage=1.-smoothstep(radius*.85,radius,d);
+    float coverage=max(0.,1.-.72*pow(d/radius,1.6));
     gl_FragColor=vec4(max(vel(uvp).x,coverage),0.,0.,1.);}`);
   const derivatives=`vec2 l=vel(uvp-vec2(texel.x,0)),r=vel(uvp+vec2(texel.x,0));
     vec2 b=vel(uvp-vec2(0,texel.y)),t=vel(uvp+vec2(0,texel.y));`;
@@ -117,9 +120,9 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
   const stampOverlay=mat(`uniform sampler2D pattern;
     void main(){gl_FragColor=texture2D(pattern,uvp);}`);
   stampOverlay.transparent=true;
-  const warpKanji={value:0},warpRing={value:0};
+  const warpKanji={value:0};
   function switchFluid(mode){
-    fluid=mode;warpKanji.value=+(mode==='F02'||mode==='F03');warpRing.value=+(mode==='F02');
+    fluid=mode;warpKanji.value=+(mode==='F02'||mode==='F03');
   }
   switchFluid(fluid);
   function deform(material,enabled){
@@ -142,19 +145,9 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
     renderer.setRenderTarget(target);renderer.render(screen,ortho);}
   function swapPass(material,p,field=p.read){pass(material,p.write,field);p.swap();}
 
-  const label=document.createElement('canvas');label.width=2048;label.height=180;
-  const ctx=label.getContext('2d');ctx.fillStyle='#777777';ctx.font='600 42px "LINE Seed JP"';ctx.textAlign='center';ctx.textBaseline='middle';
-  for(let i=0;i<3;i++){ctx.strokeStyle='#777777';ctx.lineWidth=.6;ctx.strokeText(c.text,(i+.5)*label.width/3,90,label.width/3-40);ctx.fillText(c.text,(i+.5)*label.width/3,90,label.width/3-40);}
-  const lettering=new T.CanvasTexture(label);
-  const band=new T.Mesh(new T.CylinderGeometry(1,1,.50,160,12,true),
-    new T.MeshBasicMaterial({map:lettering,transparent:true,alphaTest:.04,side:T.DoubleSide,depthWrite:false}));
-  deform(band.material,warpRing);
-  const ring=new T.Group();ring.add(band);ring.rotation.x=.36;
-  const title=new T.Scene();title.add(ring);
-  const camera=new T.PerspectiveCamera(35,1,.05,30);camera.position.z=3;
-
-  let w=0,h=0,previous=null,queue=[],idleSeconds=Infinity;
-  function reset(){queue=[];previous=null;idleSeconds=Infinity;
+  let w=0,h=0,queue=[],idleSeconds=Infinity;
+  let targetPoint=null,tip=null;
+  function reset(){targetPoint=tip=null;queue=[];idleSeconds=Infinity;
     for(const p of [velocity,displacement,pressure,trail])for(const target of [p.read,p.write]){
       renderer.setRenderTarget(target);renderer.clear();
     }renderer.setRenderTarget(null);}
@@ -167,10 +160,11 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
     for(const target of [trail.read,trail.write,velocity.read,velocity.write,pressure.read,pressure.write,displacement.read,displacement.write,divergence,curl])target.setSize(nx,ny);
     u.texel.value.set(1/nx,1/ny);
     const buffer=renderer.getDrawingBufferSize(new T.Vector2());composite.setSize(buffer.x,buffer.y);
-    resizeTrail();camera.aspect=w/h;camera.updateProjectionMatrix();reset();
+    resizeTrail();reset();
   }
-  hero.addEventListener('pointermove',event=>{
-    if(!hero.classList.contains('neon') || hero.querySelector('canvas.hat-scene')?.hidden){previous=null;return;}
+  function follow(event){
+    if(event.target.closest('.studio-controls')){targetPoint=tip=null;return;}
+    if(!hero.classList.contains('neon') || hero.querySelector('canvas.hat-scene')?.hidden){return;}
     const rect=hero.getBoundingClientRect();
     const point=new T.Vector2((event.clientX-rect.left)/rect.width,1-(event.clientY-rect.top)/rect.height);
     if(interaction.trail && !u.useTrail.value){
@@ -183,12 +177,23 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
       customTrail.add(point.x*surface.width,(1-point.y)*surface.height,performance.now(),radius);
       return;
     }
-    if(previous){const delta=point.clone().sub(previous.point).multiply(u.metric.value);
-      const speed=delta.length()/Math.max(.008,(event.timeStamp-previous.time)/1000);
-      if(delta.lengthSq()>0){queue.push([previous.point,point,delta.multiplyScalar(c.strength*(.45+Math.min(1.7,speed))) ]);idleSeconds=0;}
-    }previous={point,time:event.timeStamp};
-  });
-  hero.addEventListener('pointerleave',()=>{previous=null;customTrail?.leave();ink?.leave();});
+    if(!tip)tip=point.clone();
+    targetPoint=point;
+    idleSeconds=0;
+  }
+  hero.addEventListener('pointermove',follow);
+  hero.addEventListener('pointerdown',follow);
+  hero.addEventListener('pointerleave',()=>{targetPoint=tip=null;customTrail?.leave();ink?.leave();});
+  function chase(dt){
+    if(!targetPoint)return;
+    const from=tip.clone();
+    tip.lerp(targetPoint,1.-Math.exp(-dt*1000/Math.max(1,interaction.lag)));
+    if(tip.distanceToSquared(targetPoint)<.000002){tip.copy(targetPoint);targetPoint=null;}
+    const delta=tip.clone().sub(from).multiply(u.metric.value);
+    const speed=delta.length()/Math.max(.008,dt);
+    queue.push([from,tip.clone(),delta.multiplyScalar(c.strength*(.45+Math.min(1.7,speed)))]);
+    idleSeconds=0;
+  }
   function step(dt,elapsed){
     u.elapsed.value=elapsed/interaction.recovery;swapPass(ageTrail,trail);
     u.dt.value=dt;
@@ -207,9 +212,10 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
   function draw(t,delta,world,worldCamera,still=false,sculpture,sculptureCamera,changed,hatScene){
     if(w!==hero.clientWidth||h!==hero.clientHeight)resize();
     if(Number.isFinite(idleSeconds)&&!still&&delta>0){
+      chase(Math.min(delta,.065));
       step(Math.min(delta,.065),delta);
       idleSeconds+=delta;
-      if(idleSeconds>=interaction.recovery)reset();
+      if(!targetPoint && idleSeconds>=interaction.recovery)reset();
     }
     if(u.useTrail.value){
       const surface=customTexture.image;
@@ -230,10 +236,15 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
     if(changed){
       u.front.value=4;u.density.value=1;u.light.value=1;
       const warmth=interaction.paper/100;
-      paper.set(1-19*warmth/255,1-22*warmth/255,1-29*warmth/255);
+      paper.set(1-22*warmth/255,1-25*warmth/255,1-31*warmth/255);
+      u.halo.value=interaction.halo/100;
+      u.radius.value=interaction.radius/100;
       if(interaction.vortex){
-        const warp=fluid==='F01' ? .72 : 0;
-        pass(vortex.update(interaction.vortex,t,w,h,u.offset.value,warp),composite);
+        const warp=fluid==='F01' ? .46 : 0;
+        if(interaction.full || Number.isFinite(idleSeconds)){
+          pass(vortex.update(interaction.vortex,t,w,h,u.offset.value,warp),composite);
+        }
+        if(!interaction.full)pass(veil,composite);
         if(u.useTrail.value)pass(stampOverlay,composite);
       }else{
         pass(background,composite);
@@ -251,22 +262,9 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
     renderer.clearDepth();renderer.render(world,worldCamera);
     if(worldCamera!==sculptureCamera)renderer.clearDepth();
     renderer.render(sculpture,sculptureCamera);renderer.render(hatScene,sculptureCamera);
-    if(t>=c.cylinder){
-      const slide=1-(1-Math.min(1,(t-c.cylinder)/(c.complete-c.cylinder)))**3;
-      const span=sculptureCamera.aspect;
-      ring.position.set((1-slide)*span*.57,0,-(1-slide)*1.5);
-      ring.scale.setScalar(span*c.diameter*.5);
-      // Start with only the mirrored back arc, then open the front arc.
-      band.material.clippingPlanes=clipPlanes;
-      clipPlanes[0].constant=ring.position.z+ring.scale.x*(slide*2.18-1.02);
-      band.rotation.y=-t*Math.PI*2/c.revolution+(1-slide)*1.8;
-      renderer.render(title,sculptureCamera);
-    }
     u.frame.value=composite.texture;u.offset.value=displacement.read.texture;
     pass(present,null);renderer.autoClear=true;
   }
-  const clipPlanes=[new T.Plane(new T.Vector3(0,0,-1),4)];
-  renderer.localClippingEnabled=true;
   if(interaction.trail)changeMotion(interaction.trail);
   return {draw,reset,resetText:text.reset,changeMotion,switchFluid,bindKanji:m=>deform(m,warpKanji)};
 }

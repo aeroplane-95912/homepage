@@ -5,4 +5,4 @@ const rigs=[['正面',0,1],['左斜め',-.65,.83],['右斜め',.85,1.15],['逆�
 export const lights=mixes.flatMap(([name,powers],i)=>rigs.map(([angle,rotation,gain],j)=>({
  id:'L'+String(i*5+j+1).padStart(2,'0'),name:name+'・'+angle,detail:'白 / 緑 / 紫　'+powers.map(x=>(x*gain).toFixed(1)).join(' / '),rotation,powers:powers.map(x=>x*gain)
 })));
-export const fluids=['背景のみ','漢字とアルファベット','漢字のみ','画面全体'].map((name,i)=>({id:'F0'+(i+1),name,detail:'カーソルの変形対象'}));
+export const fluids=['背景のみ','漢字（旧F02）','漢字のみ','画面全体'].map((name,i)=>({id:'F0'+(i+1),name,detail:'カーソルの変形対象'}));

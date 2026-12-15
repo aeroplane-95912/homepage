@@ -1,11 +1,11 @@
 import {typeControls,typeColor} from './spiral-text.js';
-import {presets,readVortex,writeVortex} from './vortex-presets.js';
+import {presets,flatPresets,favorites,suggestions,lookup,storeKey,readVortex,writeVortex} from './vortex-presets.js?v=53';
 import {liquids} from './liquid.js';
 import {motions as originalTrails} from './trail-motion.js';
 import {extrudedGlyph} from './ribbon-type.js?v=41';
-import {lights,fluids} from './studio-options.js';
-import {createForest} from './forest.js?v=52';
-import {forestSettings} from './forest-settings.js';
+import {lights,fluids} from './studio-options.js?v=53';
+import {createForest} from './forest.js?v=53';
+import {forestSettings} from './forest-settings.js?v=53';
 import {createGallery} from './gallery.js?v=29';
 import * as T from 'three';
 import {GLTFLoader} from './vendor/three/loaders/GLTFLoader.js';
@@ -36,18 +36,26 @@ export async function createFlight(hero,settings,preview) {
     ['float','揺れ幅',0,1000,83],['speed','揺れの速さ',0,1000,258],['tilt','揺れの傾き',0,1000,396],
     ['gloss','光沢',0,100,100],['depth','押し出しの厚み',5,1000,290],
     ['power','反射光量',0,2500,2500],
-    ['radius','カーソルの半径',1,40,15,'%'],
-    ['recovery','白に戻る時間',.1,12,.8,'秒',.1]
+    ['radius','カーソルの半径',1,40,12,'%'],
+    ['lag','追従の遅れ',0,300,48,'ms'],
+    ['halo','縁の光',0,250,100,'%'],
+    ['recovery','白に戻る時間',.1,12,.7,'秒',.1]
   ];
   const params=new URLSearchParams(location.search);
   const type={trail:trails.find(([id])=>id===params.get('trail'))?.[0] || ''};
   type.typeColor=/^[a-f0-9]{6}$/i.test(params.get('typeColor'))?params.get('typeColor'):typeColor;
+  type.full=params.get('reveal')==='full';
   type.vortex=params.get('vortex')==='paper'?null:readVortex(params);
-  hero.classList.toggle('has-vortex',Boolean(type.vortex));
+  hero.classList.toggle('has-vortex',Boolean(type.vortex && type.full));
+  function paperTone(){
+    const rgb=[22,25,31].map(k=>255-Math.round(k*type.paper/100));
+    document.body.style.setProperty('--veil-paper','rgb('+rgb.join(' ')+')');
+  }
   for(const [id,,min,max,initial] of controls){
     const value=params.get(id);
     type[id]=value!==null && value!=='' && Number.isFinite(+value) ? T.MathUtils.clamp(+value,min,max) : initial;
   }
+  paperTone();
   function makeGlyph(i,height){
     const g=extrudedGlyph(i,type.weight/100,type.corner/100);
     const scale=height/(2*g.boundingBox.max.y);g.scale(scale,scale,scale);g.computeBoundingBox();return g;
@@ -146,6 +154,9 @@ export async function createFlight(hero,settings,preview) {
     const textPanel=document.createElement('section');
     textPanel.className='type-panel';
     textPanel.ariaLabel='英文の調整';
+    const bgPanel=document.createElement('section');
+    bgPanel.className='bg-panel';
+    const bgToggle=document.createElement('button');
     const toolbar=document.createElement('div');
     toolbar.className='type-tools';
     const toggle=document.createElement('button');
@@ -186,22 +197,26 @@ export async function createFlight(hero,settings,preview) {
     copy.textContent='設定URLをコピー';
     copy.onclick=async()=>{
       const url=new URL(location.href);
-      url.searchParams.set('edit','type');
+      url.searchParams.set('edit',panel.classList.contains('bg-only')?'bg':'type');
       try{
         await navigator.clipboard.writeText(url.href);
         copy.textContent='コピーしました';
         setTimeout(()=>copy.textContent='設定URLをコピー',1400);
       }catch{window.prompt('設定URL',url.href)}
     };
-    const showType=on=>{
-      panel.classList.toggle('type-only',on);
-      toggle.textContent=on?'すべての調整':'英文を調整';
-      toggle.ariaPressed=String(on);
+    const switchView=mode=>{
+      panel.classList.toggle('type-only',mode==='type');
+      panel.classList.toggle('bg-only',mode==='bg');
+      toggle.textContent=mode==='type'?'すべての調整':'英文を調整';
+      bgToggle.textContent=mode==='bg'?'すべての調整':'背景を調整';
+      toggle.ariaPressed=String(mode==='type');
+      bgToggle.ariaPressed=String(mode==='bg');
       panel.scrollTop=0;
     };
-    toggle.onclick=()=>showType(!panel.classList.contains('type-only'));
-    showType(params.get('edit')==='type');
-    toolbar.append(toggle,color,reset,copy,collapse);
+    toggle.onclick=()=>switchView(panel.classList.contains('type-only')?'all':'type');
+    bgToggle.onclick=()=>switchView(panel.classList.contains('bg-only')?'all':'bg');
+    switchView(params.get('edit'));
+    toolbar.append(toggle,color,reset,bgToggle,copy,collapse);
     for(const [id,title,min,max,,unit='%',step=1] of controls){
       const label=document.createElement('label'),input=document.createElement('input'),caption=document.createElement('span');
       input.type='range';input.step=step;input.min=min;input.max=max;input.value=type[id];input.setAttribute('aria-label',title);
@@ -209,6 +224,7 @@ export async function createFlight(hero,settings,preview) {
       input.oninput=()=>{
         type[id]=input.valueAsNumber;
         caption.textContent=title+' '+input.value+unit;
+        if(id==='paper')paperTone();
         if(id==='power'){
           letters.forEach(letter=>letter.userData.steel.envMapIntensity=type.power/100);
           rig.children.forEach((light,i)=>light.intensity=rig.userData.option.powers[i]*type.power/100);
@@ -225,11 +241,13 @@ export async function createFlight(hero,settings,preview) {
       };
       input.name=id;
       label.append(caption,input);
-      (typeControls.some(([key])=>key===id)?textPanel:panel).append(label);
+      const group=typeControls.some(([key])=>key===id)?textPanel:
+        ['paper','radius','recovery','lag','halo'].includes(id)?bgPanel:panel;
+      group.append(label);
     }
     const trailLabel=document.createElement('label');
     const trailSelect=document.createElement('select');
-    trailSelect.add(new Option('マーブリング',''));
+    trailSelect.add(new Option('裏側を見せる',''));
     for(const [id,title] of trails)trailSelect.add(new Option(id+' '+title,id));
     trailSelect.value=type.trail;
     trailSelect.onchange=()=>{
@@ -245,18 +263,46 @@ export async function createFlight(hero,settings,preview) {
     const presetMenu=document.createElement('select');
     presetMenu.ariaLabel='背景';
     presetLabel.append('背景',presetMenu);
-    for(const item of presets)presetMenu.add(new Option(item.id+' '+item.name,item.id));
-    presetMenu.add(new Option('白地とカーソル','paper'));
-    presetMenu.value=type.vortex?.id ?? 'paper';
+    const refreshOptions=()=>{
+      const stars=favorites();
+      const extra=suggestions(stars);
+      if(type.vortex?.source && !extra.some(p=>p.id===type.vortex.id))extra.unshift(type.vortex);
+      presetMenu.replaceChildren();
+      for(const [name,list] of [['★ お気に入り',[...stars].map(lookup)],['★からの派生',extra],
+          ['吸い込みなし',flatPresets],['中心へ吸い込む',presets.filter(p=>p.shape<10)]]){
+        if(!list.length)continue;
+        const group=document.createElement('optgroup');
+        group.label=name;
+        for(const item of list)group.append(new Option(item.id+' '+item.name,item.id));
+        presetMenu.append(group);
+      }
+      presetMenu.add(new Option('元の画像','paper'));
+      presetMenu.value=type.vortex?.id ?? 'paper';
+    };
+    refreshOptions();
+    window.addEventListener('storage',e=>{if(e.key===storeKey)refreshOptions()});
+    const modeLabel=document.createElement('label'),mode=document.createElement('select');
+    modeLabel.append('表示方法',mode);
+    mode.add(new Option('カーソルで見せる','cursor'));
+    mode.add(new Option('全面で見る','full'));
+    mode.value=type.full?'full':'cursor';
+    mode.onchange=()=>{
+      type.full=mode.value==='full';
+      const url=new URL(location.href);
+      url.searchParams.set('reveal',mode.value);
+      history.replaceState(null,'',url);
+      reflectPreset();
+      if(active)render();
+    };
     const editor=document.createElement('a');
-    editor.textContent='背景100案を比較';
+    editor.textContent='背景一覧・お気に入り ↗';
     const adjust=document.createElement('a');
     adjust.textContent='この背景を調整';
     editor.href='vortex.html';
-    const paperControl=panel.querySelector('[aria-label="白の色味"]').parentElement;
+    editor.target=adjust.target='_blank';
     function reflectPreset(){
-      hero.classList.toggle('has-vortex',Boolean(type.vortex));
-      paperControl.hidden=Boolean(type.vortex);
+      hero.classList.toggle('has-vortex',Boolean(type.vortex && type.full));
+      modeLabel.hidden=!type.vortex;
       adjust.hidden=!type.vortex;
       if(type.vortex)adjust.href=writeVortex(new URL('vortex.html',location.href),type.vortex);
     }
@@ -269,7 +315,9 @@ export async function createFlight(hero,settings,preview) {
       reflectPreset();
       if(active)render();
     };
-    panel.prepend(toolbar,textPanel,presetLabel,editor,adjust);
+    bgPanel.prepend(presetLabel,modeLabel);
+    bgPanel.append(editor,adjust);
+    panel.prepend(toolbar,bgPanel,textPanel);
     reflectPreset();
     const gallery=document.createElement('a');gallery.href='liquid.html';gallery.textContent='液体50案を比較';panel.append(gallery);
     hero.append(panel);

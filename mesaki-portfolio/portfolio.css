@@ -112,3 +112,22 @@ body:has(.hero.neon.has-vortex) .site-header .replay{margin-left:0}
   .hero.is-complete .studio-controls.type-only:not(.is-collapsed){max-height:39dvh;padding:8px}
   .studio-controls .type-tools button{font-size:10px;padding-inline:4px}
 }
+
+.hero .studio-controls.bg-only > :not(.type-tools,.bg-panel),
+.studio-controls.bg-only .type-tools :is(input,button:nth-child(3)){display:none}
+.studio-controls .bg-panel{display:grid;width:100%;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.studio-controls .bg-panel select{width:100%;max-width:100%;padding:4px}
+.studio-controls .bg-panel input{margin:0;width:100%;accent-color:#aaff96}
+.hero.is-complete .studio-controls.bg-only{max-width:min(94vw,610px);padding:12px;max-height:42dvh}
+.studio-controls.bg-only .type-tools button:first-child{background:none;color:inherit}
+.studio-controls.bg-only .type-tools button:nth-child(4){background:#f6f5f1;color:#111}
+.hero.is-complete .studio-controls.is-collapsed > :not(.type-tools){display:none}
+@media(max-width:540px){
+  .studio-controls .bg-panel{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .hero.is-complete .studio-controls.bg-only{padding:8px}
+}
+
+body:has(.hero.neon:not(.has-vortex)) .site-header :is(.wordmark,.menu,.replay),
+.hero.neon:not(.has-vortex) .scroll-cue{background:var(--veil-paper,#e9e6e0);padding-inline:9px}
+body:has(.hero.neon:not(.has-vortex)) .site-header .replay{margin-left:0}
+.hero.neon .hat-scene{touch-action:pan-y pinch-zoom}

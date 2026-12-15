@@ -1,6 +1,6 @@
 // Change this one ID to select the portfolio background.
-export const defaultVortex = 'V001';
-export const shapes = ['螺旋','花弁','液体の洞窟','磁場','水面','棘','渦の眼','プリズム','煙','折り紙'];
+export const defaultVortex = 'N01';
+export const shapes = ['螺旋','花弁','液体の洞窟','磁場','水面','棘','渦の眼','プリズム','煙','折り紙','星雲','光の帷','気泡','地層','干渉波','絹の流れ'];
 export const textures = ['分離インク','真珠層','粒子','等高線','クローム','半透明','版画','油膜','発光','起毛'];
 
 // Palette order: shadow, pigment A, pigment B, deep reflection, exposed ground.
@@ -132,8 +132,69 @@ export const presets=collections.flatMap((group,shape)=>group.map((row,index)=>{
     scale:.76+((number*11)%15)*.05
   };
 }));
+// Planar motion. No dependence on a radial origin, even at high drift speeds.
+const flatSets=[
+  ['薄明の星雲','101233 332486 577cff a251c9 ffc6ef',10, .48,3],
+  ['極夜の雲','070924 102657 39c7ec 5756eb d2fbff',2, .52,5],
+  ['桃の霞','301747 b44362 ffba85 c678b7 ffe6d4',1, .39,4],
+  ['墨煙','1e1b23 46414b a89ca3 e6e4df fffff7',9,.87,6],
+  ['青い帳','0b1549 18a1ab 67ffe1 374fee d7fcff',8,.68,6],
+  ['金の雨','250c07 b96409 ffd576 8b3929 fff3bd',4,.34,11],
+  ['偏光カーテン','131037 9957e6 fd84c4 1bb2cd f5eaff',7,.56,5],
+  ['氷壁','131c35 417389 c4dbe9 4366aa f9feff',5,.24,4],
+  ['深海の泡','050d19 0d686f 36e7b7 223372 cdf8ef',8,.38,5],
+  ['葡萄の膜','250b34 642e8a eba3d6 4531b7 fceef8',7,.27,8],
+  ['水銀','151523 686975 cccdd4 292943 ffffff',4,.23,3],
+  ['アメーバ','14201a 41cc41 effc37 174580 e7f6e6',6,.82,6],
+  ['砂丘','4c2419 c97733 f9c581 a33628 feeacb',3,.66,6],
+  ['珊瑚の断面','311637 fd5a54 f8ac7d 5536ba e9e0dc',0,.76,9],
+  ['縞瑪瑙','171618 707487 d3d7da 233e41 f6f4ec',9,.36,10],
+  ['高原','0c2c2e 179181 9ecb59 225557 f4e9b2',6,.3,4],
+  ['水底','031241 0e7e96 82fcf2 123b95 d8f9f7',5,.34,8],
+  ['電波','12092e c235bd b1ff39 3841dc fcfcfc',3,.46,7],
+  ['陽炎','3c132c e34521 ffb300 77256c fff5a3',7,.23,5],
+  ['霜','213248 95b8d9 d6ebfc 5579a1 f3fbff',1,.58,11],
+  ['孔雀の羽','041530 006e70 0ddba0 313ebb fff790',4,.66,4],
+  ['朱のリボン','120402 671720 ff4628 a52316 ffdaac',9,.38,3],
+  ['蛍光の漂流','110739 ff37bc b8ff05 3006bd ece9e2',0,.91,5],
+  ['月光の絹','0c0c22 5c6ca8 b8bce5 9c5f84 efe9e8',1,.31,7]
+];
+textures.push('星明かり');
+export const flatPresets=flatSets.map(([name,colors,texture,turbulence,folds],i)=>({
+  id:'N'+String(i+1).padStart(2,'0'),name,colors:colors.split(' '),shape:10+Math.floor(i/4),
+  texture,turbulence,folds,rotation:i%2?-.14:.18,speed:.22+.04*(i%4),
+  scale:.9+.13*(i%4),twist:i%2?-.75:1.1,saturation:100,brightness:100
+}));
+presets.push(...flatPresets);
+export const storeKey='mesaki.vortex.favorites';
+const originals=new Map(presets.map(p=>[p.id,p]));
+// Derive IDs from the source so a shared URL also works without local favorites.
+export function variations(source){
+  return Array.from({length:6},(_,i)=>{
+    const shape=10+((i+(source.shape>=10?source.shape-9:0))%6);
+    const base=flatPresets[(shape-10)*4+i%4];
+    return {...base,id:source.id+'-'+(i+1),name:source.name+'・'+shapes[shape],source:source.id,
+      colors:[...source.colors],texture:i%2 ? base.texture : source.texture,
+      saturation:Math.min(220,Math.round(source.saturation*(i%2?1.15:.94))),
+      brightness:Math.round(source.brightness*(i%2?.94:1.06))};
+  });
+}
+export function lookup(id){
+  if(originals.has(id))return originals.get(id);
+  const m=/^([VN]\d{2,3})-([1-6])$/.exec(id);
+  const source=m && originals.get(m[1]);
+  return source ? variations(source)[+m[2]-1] : null;
+}
+export function favorites(){
+  try{return new Set(JSON.parse(localStorage.getItem(storeKey)||'[]').filter(id=>lookup(id)));}
+  catch{return new Set();}
+}
+export function suggestions(stars){
+  const parents=new Set([...stars].map(id=>lookup(id)?.source||id));
+  return [...parents].flatMap(id=>variations(originals.get(id)));
+}
 export function presetFor(id){
-  return presets.find(p=>p.id===id) || presets.find(p=>p.id===defaultVortex);
+  return lookup(id)||originals.get(defaultVortex);
 }
 
 export const ranges = [
@@ -152,7 +213,7 @@ export function readVortex(params){
   p.folds=Math.round(p.folds);
   for(const [key,items] of [['shape',shapes],['texture',textures]]){
     const value=params.get('vx_'+key);
-    if(value!==null && items[value])p[key]=+value;
+    if(value!==null && /^\d+$/.test(value) && items[+value])p[key]=+value;
   }
   const colors=params.get('vx_colors');
   if(colors && /^[0-9a-f]{30}$/i.test(colors))p.colors=colors.match(/.{6}/g);

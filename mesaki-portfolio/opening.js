@@ -53,7 +53,7 @@ function playSwitch(buffer) {
 const icon = new Image();
 icon.src = document.querySelector('link[rel="icon"]').href;
 let flight;
-const flightReady = import('./hat-flight.js?v=52').then(module=>module.createFlight(hero,proof,preview)).then(scene=>{flight=scene;});
+const flightReady = import('./hat-flight.js?v=53').then(module=>module.createFlight(hero,proof,preview)).then(scene=>{flight=scene;});
 const resources = [
   flightReady,
   loadPainting(),
@@ -215,6 +215,6 @@ document.querySelectorAll('.replay,.text-replay').forEach(button=>button.onclick
   window.scrollTo({top:0,behavior:'instant'}); replay();
 });
 $('#year').textContent=new Date().getFullYear();
-if (preview && query.get('edit')==='type') {
+if (preview && ['type','bg'].includes(query.get('edit'))) {
   Promise.allSettled(resources).then(()=>finish(reduced.matches,true));
 } else if (location.hash === '#about') finish(); else replay();

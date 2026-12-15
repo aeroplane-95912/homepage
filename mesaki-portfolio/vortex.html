@@ -3,21 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Vortex — 背景100案 | 目崎奏介</title>
+  <title>背景の比較と調整 | 目崎奏介</title>
   <link rel="icon" href="assets/favicon.svg">
   <link rel="stylesheet" href="portfolio.css?v=51">
-  <link rel="stylesheet" href="vortex.css">
+  <link rel="stylesheet" href="vortex.css?v=53">
   <script type="importmap">{"imports":{"three":"./vendor/three/three.module.min.js"}}</script>
-  <script type="module" src="vortex-studio.js"></script>
+  <script type="module" src="vortex-studio.js?v=53"></script>
 </head>
 <body class="folio" id="top">
-  <header class="mast"><a class="brand" href="./">MESAKI SOSUKE</a><a href="./?preview=design">ポートフォリオの調整 ↗</a></header>
+  <header class="mast"><a class="brand" href="./">目崎奏介</a><a href="./?preview=design&edit=bg">ポートフォリオの調整 ↗</a></header>
   <main>
-    <div class="heading"><h1>Vortex</h1><p>背景を選ぶと、色・質感・動きを調整できます。</p></div>
+    <div class="heading"><h1>Backgrounds</h1><p>☆で保存すると、同じ配色で動きの異なる6案が増えます。</p></div>
     <nav class="bar" aria-label="背景を絞り込む">
+      <select id="group" aria-label="動き"><option value="">すべての動き</option><option value="flat">吸い込みなし</option><option value="vortex">中心へ吸い込む</option><option value="extra">候補からの派生</option></select>
       <select id="shape" aria-label="形状"><option value="">すべての形状</option></select>
       <select id="texture" aria-label="質感"><option value="">すべての質感</option></select>
       <button id="favorites" aria-pressed="false">☆ 候補</button>
+      <button id="more">★からの派生</button>
       <button id="play"></button><output></output>
     </nav>
     <section class="collection" aria-label="背景一覧"></section>
@@ -35,7 +37,7 @@
         <div class="choices"></div>
         <div class="sliders"></div>
         <button id="reset">元の設定に戻す</button>
-        <a id="try">3D文字と試す ↗</a>
+        <a id="try">カーソルで試す ↗</a>
         <button id="copy">設定のURLをコピー</button>
       </div>
     </div>

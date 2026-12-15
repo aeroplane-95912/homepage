@@ -1,6 +1,6 @@
 .folio{background:#f6f5f1;color:#141313}
 .folio main{padding-top:3vw}
-.folio h1{margin-bottom:.18em}
+.folio h1{margin-bottom:.18em;font-size:clamp(36px,11vw,150px)}
 .heading,.bar,.meta,.switch,.viewer-head,.choices,.sliders label,.palette{display:flex;align-items:center;gap:14px}
 .heading{align-items:baseline;justify-content:space-between;flex-wrap:wrap}
 .heading p{font-size:14px;margin:0 0 18px}

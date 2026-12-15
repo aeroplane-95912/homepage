@@ -76,6 +76,51 @@ void main(){
   // Curl pigments in successively smaller eddies. Angular coordinates are periodic.
   vec2 q=vec2(cos(a),sin(a))*scale*throat;
   q+=.35*vec2(sin(z*2.),cos(z*2.7))+.13*vec2(sin(bands),wave);
+  // Planar fields use moving Cartesian coordinates, with no singularity at center.
+  if(shape>=10){
+    float t=clock*inward;
+    vec2 v=rot(.23*twist+.11*sin(clock*spin))*p*scale;
+    v+=vec2(.19*t,.12*sin(t*.64));
+    float x=v.x,y=v.y;
+    float n=noise(v*2.7+vec2(0.,t*.15))-.5;
+    float m=noise(v*5.1+vec2(n,t*.32))-.5;
+    q=v+vec2(n,m)*.25;
+    if(shape==10){
+      q+=.18*sin(v.yx*3.+t)+.17*vec2(m,n);
+      bands=3.*x+2.*y+n*4.+.6*sin(t+y*folds);
+      wave=sin(bands)*.6+.5*m;
+    }else if(shape==11){
+      float curtain=x+sin(3.*y+t)*.085+.19*n;
+      bands=curtain*folds*3.+.5*sin(y*7.+t);
+      wave=sin(bands)*.63+.31*cos(curtain*28.+t)+.35*y;
+      q=vec2(curtain*2.7,y*.34-t*.24);
+    }else if(shape==12){
+      vec2 cell=(v-vec2(.15*t,.18*t))*(1.3+.44*folds);
+      float nearest=2.;
+      for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+        vec2 id=vec2(float(i),float(j));
+        float seed=hash(floor(cell)+id);
+        vec2 center=.5+.39*sin(vec2(5.,11.)*seed+t+vec2(0.,2.));
+        nearest=min(nearest,length(fract(cell)-id-center));
+      }
+      bands=8.*nearest;wave=cos(bands*.82)+.3*n;
+      q+=vec2(nearest*.5,.12*sin(bands));
+    }else if(shape==13){
+      float layer=y+.19*n+.047*m+.08*sin(4.*x+t);
+      bands=layer*folds*3.4;
+      wave=sin(bands)+.26*cos(bands*2.);
+      q=vec2(x*.34,layer*2.);
+    }else if(shape==14){
+      bands=folds*(x+2.*y)+n*3.+t;
+      wave=.55*sin(bands)+.52*cos(folds*(y-1.5*x)-t+m*3.);
+      q+=.14*vec2(wave,sin(bands));
+    }else{
+      float ribbon=y+.21*sin(3.6*x+t)+.08*cos(x*6.-t)+n*.1;
+      bands=folds*2.*ribbon;
+      wave=.84*cos(bands)+.25*sin(bands*2.8+x);
+      q=vec2(x*.4,ribbon*2.)+.07*wave;
+    }
+  }
   vec2 base=q;
   float strength=turbulence*(shape==9?.25:shape==7?.42:1.);
   for(int i=0;i<3;i++){
@@ -130,6 +175,13 @@ void main(){
   }else if(finish==8){
     float filament=exp(-border*22.);
     color=mix(dyes[0],color,.35+.28*wave)+dyes[2]*filament*1.5+ground*gleam*.8;
+  }else if(finish==10){
+    float haze=.46*noise(q*1.7)+.29*noise(q*3.)+.25*field;
+    float glow=pow(max(0.,1.-abs(haze-.67)*4.3),2.);
+    color=mix(dyes[0],dyes[1],smoothstep(.22,.59,haze));
+    color=mix(color,dyes[2],.86*smoothstep(.48,.75,haze));
+    color+=glow*(dyes[3]*.42+dyes[4]*.38)*smoothstep(.1,.9,.5+.5*wave);
+    color+=.035*(grain-.5)+.3*step(.999,grain);
   }else{
     float fibre=noise(vec2(f*230.,q.y*4.));
     color=mix(dye(f+.08*fibre),ground,.15*fibre);
@@ -139,7 +191,7 @@ void main(){
   color=mix(vec3(light),color,saturation)*brightness;
   float pupil=smoothstep(.003,.14,r);
   float rim=1.-.23*smoothstep(.38,1.25,r);
-  color=mix(dyes[0]*.22,color*rim,pupil);
+  if(shape<10)color=mix(dyes[0]*.22,color*rim,pupil);
   gl_FragColor=vec4(clamp(color,0.,1.),1.);
 }`;
 

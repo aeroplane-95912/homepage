@@ -1,6 +1,6 @@
 import * as T from 'three';
-import {createVortex} from './vortex.js';
-import {presets,shapes,textures,ranges,readVortex,writeVortex} from './vortex-presets.js';
+import {createVortex} from './vortex.js?v=53';
+import {presets,storeKey,favorites,suggestions,presetFor,shapes,textures,ranges,readVortex,writeVortex} from './vortex-presets.js?v=53';
 
 const $=selector=>document.querySelector(selector);
 const renderer=new T.WebGLRenderer({alpha:true,antialias:false});
@@ -11,8 +11,7 @@ const vortex=createVortex();
 const scene=new T.Scene(),camera=new T.Camera();
 scene.add(new T.Mesh(new T.PlaneGeometry(2,2),vortex.material));
 const dialog=$('dialog'),screen=$('#screen');
-const storeKey='mesaki.vortex.favorites';
-const stars=new Set(JSON.parse(localStorage.getItem(storeKey)||'[]'));
+let stars=favorites();
 const cards=[];
 let selected,shown=[],clock=0,previous=performance.now(),dirty=true;
 let playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -49,13 +48,17 @@ function draw(now){
 }
 function filter(){
   shown=cards.filter(({p,el})=>{
-    el.hidden=($('#shape').value && p.shape!==+$('#shape').value) ||
+    const group=$('#group').value;
+    el.hidden=(group==='flat' && p.shape<10) || (group==='vortex' && p.shape>=10) ||
+       (group==='extra' && !p.source) || ($('#shape').value && p.shape!==+$('#shape').value) ||
        ($('#texture').value && p.texture!==+$('#texture').value) ||
        ($('#favorites').ariaPressed==='true' && !stars.has(p.id));
     return !el.hidden;
   });
-  $('output').textContent=shown.length+' / 100';
+  $('output').textContent=shown.length+' / '+cards.length;
   $('#empty').hidden=shown.length>0;
+  $('#empty').textContent=$('#group').value==='extra' && !stars.size?
+    '一覧で☆を押すと、その配色を使った6案がここに並びます。':'条件に合う案がありません。絞り込みを変更してください。';
   $('#favorites').textContent='★ 候補 '+stars.size;
   dirty=true;
 }
@@ -64,16 +67,20 @@ function mark(button,id){
   button.ariaPressed=String(stars.has(id));
 }
 function pin(id){
+  const before=cards.find(c=>c.p.id===id)?.el.getBoundingClientRect().top;
   if(stars.has(id))stars.delete(id);else stars.add(id);
   localStorage.setItem(storeKey,JSON.stringify([...stars]));
-  mark(cards.find(c=>c.p.id===id).star,id);
+  rebuild();
   if(dialog.open)mark($('#pin'),id);
-  filter();
+  else{
+    const current=cards.find(c=>c.p.id===id && !c.el.hidden);
+    if(current && before!=null)window.scrollBy(0,current.el.getBoundingClientRect().top-before);
+  }
 }
 function sync(){
   const url=writeVortex(new URL(location.href),selected);
   history.replaceState(null,'',url);
-  const test=writeVortex(new URL('./?preview=design',url),selected);
+  const test=writeVortex(new URL('./?preview=design&edit=bg',url),selected);
   $('#try').href=test;
   $('#copy').textContent='設定のURLをコピー';
   dirty=true;
@@ -97,18 +104,19 @@ function edit(p){
     const field=document.createElement('label'),menu=document.createElement('select');
     items.forEach((title,i)=>menu.add(new Option(title,i)));
     menu.value=p[key];
-    menu.onchange=()=>{selected[key]=+menu.value;sync()};
+    menu.onchange=()=>{selected[key]=+menu.value;edit(selected)};
     field.append(label,menu);$('.choices').append(field);
   }
   $('.sliders').replaceChildren();
   for(const [key,name,min,max,step,unit] of ranges){
     const field=document.createElement('label'),input=document.createElement('input');
     const label=document.createElement('span');
+    const title=p.shape>=10?({speed:'流れる速さ',rotation:'揺らぎ',twist:'流れの角度',folds:'模様の数'}[key]||name):name;
     Object.assign(input,{type:'range',min,max,step,value:p[key]});
-    label.textContent=name+' '+input.value+unit;
+    label.textContent=title+' '+input.value+unit;
     input.oninput=()=>{
       selected[key]=input.valueAsNumber;
-      label.textContent=name+' '+input.value+unit;
+      label.textContent=title+' '+input.value+unit;
       sync();
     };
     field.append(label,input);$('.sliders').append(field);
@@ -118,9 +126,9 @@ function edit(p){
 function turn(step){
   const list=shown.some(c=>c.p.id===selected.id)?shown:cards;
   const index=list.findIndex(c=>c.p.id===selected.id);
-  edit(list[(index+step+list.length)%list.length].p);
+  edit(list[index<0 ? (step>0?0:list.length-1) : (index+step+list.length)%list.length].p);
 }
-for(const p of presets){
+function makeCard(p){
   const el=document.createElement('article');
   el.innerHTML=`<button class="preview" aria-label="${p.id} ${p.name} を調整"></button>
     <div class="meta"><button class="name">${p.id}　${p.name}</button>
@@ -133,6 +141,20 @@ for(const p of presets){
   cards.push({el,p,preview,star});
   $('.collection').append(el);
 }
+function rebuild(){
+  cards.length=0;
+  $('.collection').replaceChildren();
+  for(const p of [...presets.slice(100),...suggestions(stars),...presets.slice(0,100)])makeCard(p);
+  filter();
+}
+$('#group').onchange=filter;
+$('#more').onclick=()=>{
+  $('#favorites').ariaPressed='false';
+  $('#shape').value=$('#texture').value='';
+  $('#group').value='extra';
+  filter();window.scrollTo(0,0);
+};
+window.addEventListener('storage',e=>{if(e.key===storeKey){stars=favorites();rebuild();if(dialog.open)mark($('#pin'),selected.id);}});
 for(const [selector,items] of [['#shape',shapes],['#texture',textures]]){
   items.forEach((name,i)=>$(selector).add(new Option(name,i)));
   $(selector).onchange=filter;
@@ -149,7 +171,7 @@ $('#play').onclick=$('#pause').onclick=()=>{playing=!playing;playback()};
 $('#pin').onclick=()=>pin(selected.id);
 $('#prev').onclick=()=>turn(-1);
 $('#next').onclick=()=>turn(1);
-$('#reset').onclick=()=>edit(presets.find(p=>p.id===selected.id));
+$('#reset').onclick=()=>edit(presetFor(selected.id));
 $('#back').onclick=()=>dialog.close();
 $('#copy').onclick=async()=>{
   try{
@@ -168,8 +190,9 @@ dialog.onclose=()=>{
   dirty=true;
 };
 for(const name of ['resize','scroll'])window.addEventListener(name,()=>{dirty=true},{passive:true});
-filter();
-playback();
 const params=new URLSearchParams(location.search);
+if(['extra','flat','vortex'].includes(params.get('group')))$('#group').value=params.get('group');
+rebuild();
+playback();
 if(params.has('vortex'))edit(readVortex(params));
 requestAnimationFrame(draw);
