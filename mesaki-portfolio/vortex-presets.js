@@ -1,5 +1,13 @@
 // Change this one ID to select the portfolio background.
-export const defaultVortex = 'N01';
+export const defaultVortex = 'N09';
+// Portfolio overrides are separate from the original gallery swatches.
+const portfolioLook = {
+  N09: {
+    saturation:97, brightness:66, rotation:-1.5, speed:0,
+    turbulence:.579, twist:-.95, folds:4, scale:1.23,
+    colors:['050d19','0d686f','36e774','002e01','073f03']
+  }
+};
 export const shapes = ['螺旋','花弁','液体の洞窟','磁場','水面','棘','渦の眼','プリズム','煙','折り紙','星雲','光の帷','気泡','地層','干渉波','絹の流れ'];
 export const textures = ['分離インク','真珠層','粒子','等高線','クローム','半透明','版画','油膜','発光','起毛'];
 
@@ -205,7 +213,8 @@ export const ranges = [
 ];
 
 export function readVortex(params){
-  const p=structuredClone(presetFor(params.get('vortex')));
+  const preset=presetFor(params.get('vortex'));
+  const p=structuredClone(params.has('vortex') ? preset : {...preset,...portfolioLook[preset.id]});
   for (const [key,,min,max] of ranges){
     const value=params.get('vx_'+key);
     if(value && Number.isFinite(+value))p[key]=Math.min(max,Math.max(min,+value));

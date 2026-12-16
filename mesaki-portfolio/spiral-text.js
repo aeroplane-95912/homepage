@@ -5,7 +5,7 @@ export const typeControls=[
   ['typeSize','英文の大きさ',20,250,100],
   ['marquee','吸い込み速度',0,600,100],
   ['typeSpin','回転速度',-600,600,100],
-  ['typePitch','螺旋の間隔',40,300,100],
+  ['typePitch','螺旋の間隔',40,300,51],
   ['typeFloat','浮遊の幅',0,400,100],
   ['typeDrift','浮遊の速さ',0,600,100],
   ['typeWarp','歪みの強さ',0,400,100],

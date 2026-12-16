@@ -1,5 +1,5 @@
-import {typeControls,typeColor} from './spiral-text.js';
-import {presets,flatPresets,favorites,suggestions,lookup,storeKey,readVortex,writeVortex} from './vortex-presets.js?v=53';
+import {typeControls,typeColor} from './spiral-text.js?v=54';
+import {presets,flatPresets,favorites,suggestions,lookup,storeKey,readVortex,writeVortex} from './vortex-presets.js?v=54';
 import {liquids} from './liquid.js';
 import {motions as originalTrails} from './trail-motion.js';
 import {extrudedGlyph} from './ribbon-type.js?v=41';
@@ -30,16 +30,16 @@ export async function createFlight(hero,settings,preview) {
   const lighting=settings.light,fluid=settings.fluid.id;
   const trails=[...liquids,...originalTrails];
   const controls=[
-    ['paper','白の色味',0,250,100],
+    ['paper','白の色味',0,250,24],
     ...typeControls,
-    ['size','文字サイズ',25,400,139],['weight','線の太さ',75,165,92],['corner','角ばり',0,100,100],
+    ['size','文字サイズ',25,400,88],['weight','線の太さ',75,165,92],['corner','角ばり',0,100,100],
     ['float','揺れ幅',0,1000,83],['speed','揺れの速さ',0,1000,258],['tilt','揺れの傾き',0,1000,396],
     ['gloss','光沢',0,100,100],['depth','押し出しの厚み',5,1000,290],
     ['power','反射光量',0,2500,2500],
     ['radius','カーソルの半径',1,40,12,'%'],
-    ['lag','追従の遅れ',0,300,48,'ms'],
-    ['halo','縁の光',0,250,100,'%'],
-    ['recovery','白に戻る時間',.1,12,.7,'秒',.1]
+    ['lag','追従の遅れ',0,300,23,'ms'],
+    ['halo','縁の光',0,250,125,'%'],
+    ['recovery','白に戻る時間',.1,12,.3,'秒',.1]
   ];
   const params=new URLSearchParams(location.search);
   const type={trail:trails.find(([id])=>id===params.get('trail'))?.[0] || ''};
