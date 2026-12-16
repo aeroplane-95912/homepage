@@ -1,7 +1,8 @@
 // Change this one ID to select the portfolio background.
-export const defaultVortex = 'N09';
+export const defaultVortex = 'N02';
 // Portfolio overrides are separate from the original gallery swatches.
 const portfolioLook = {
+  N02: {colors:['531570','105628','68ee89','7e38ff','9effb6']},
   N09: {
     saturation:97, brightness:66, rotation:-1.5, speed:0,
     turbulence:.579, twist:-.95, folds:4, scale:1.23,
