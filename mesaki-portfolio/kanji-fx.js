@@ -1,3 +1,4 @@
+import {createCut} from './kanji-cut.js?v=63';
 import * as T from 'three';
 
 const textures='発光ピクセル 水玉 印刷網点 縦の雨 稲妻 大理石 蜂の巣 砂鉄 光ファイバー 黒い格子'.split(' ');
@@ -64,31 +65,35 @@ vec3 kanjiLight(vec3 base){
 }\n`;
 
 export function createKanjiFX(hero){
+  const cut=createCut();
   let current=0,auto=false,last=-Infinity;
   const history=Array.from({length:10},()=>new T.Vector4(0,0,1,0));
   const uniforms={kTrail:{value:history},kSize:{value:new T.Vector2()},kClock:{value:0},
     kMode:{value:0},kGrain:{value:14},kColor:{value:new T.Color()}};
   const path=[];
-  function move(point){
-    const now=performance.now();
+  function move(point,now=performance.now()){
+    if(current===101)return cut.move(point,now);
     if(now-last<17)path.shift();
     path.unshift({x:point.x,y:point.y,now});
     path.length=Math.min(10,path.length);last=now;
   }
   function choose(n){
+    cut.reset();path.length=0;
     current=n;
     uniforms.kMode.value=n-1;
+    if(n===101){uniforms.kMode.value=-1;return;}
     if(!n)return;
     const m=Math.floor((n-1)/10),k=(n-1)%10;
     uniforms.kGrain.value=[15,6,10,21,8,4,12,25,5,9][(m+3*k)%10];
     uniforms.kColor.value.set('#'+inks[(m*3+k)%10]).convertLinearToSRGB();
   }
-  choose(Number.isInteger(id)&&id>=0&&id<=100?id:1);
+  choose(Number.isInteger(id)&&id>=0&&id<=101?id:101);
   if(url.searchParams.get('edit')==='fx'){
     const panel=document.createElement('div');
     panel.className='studio-controls fx-panel';
     panel.innerHTML='<div class="type-tools"><button>←</button><select aria-label="漢字の効果"></select><button>→</button><button aria-pressed="false">自動デモ</button><button>URLコピー</button></div>';
     const menu=panel.querySelector('select');
+    menu.add(new Option('K101 液体・ピクセルの空洞','101'));
     menu.add(new Option('効果なし','0'));
     motions.forEach((motion,j)=>{
       const group=document.createElement('optgroup');group.label=motion;
@@ -105,23 +110,29 @@ export function createKanjiFX(hero){
       const link=new URL(location.href);link.searchParams.set('fx',code(n));window.history.replaceState(null,"",link);
     }
     menu.onchange=()=>change(Number(menu.value));
-    prev.onclick=()=>change(current<=1?100:current-1);
-    next.onclick=()=>change(current%100+1);
-    demo.onclick=()=>{auto=!auto;demo.ariaPressed=String(auto);demo.textContent=auto?'停止':'自動デモ';};
+    prev.onclick=()=>change(current<=1?101:current-1);
+    next.onclick=()=>change(current%101+1);
+    demo.onclick=()=>{auto=!auto;cut.leave();demo.ariaPressed=String(auto);demo.textContent=auto?'停止':'自動デモ';};
+    if(url.searchParams.get('demo')==='1')demo.click();
     copy.onclick=async()=>{
       await navigator.clipboard.writeText(location.href);
       copy.textContent='コピー済み';setTimeout(()=>copy.textContent='URLコピー',1200);
     };
     hero.append(panel);
   }
-  return {move,bind(shader){
+  return {move,cut,bind(shader){
     Object.assign(shader.uniforms,uniforms);
     shader.fragmentShader=shaderCode+shader.fragmentShader.replace('#include <colorspace_fragment>',
       '#include <colorspace_fragment>\ngl_FragColor.rgb=kanjiLight(gl_FragColor.rgb);');
-  },update(t,w,h){
-    if(auto)move({x:.5+.034*Math.sin(4*t),y:.5+Math.min(.36,.39*w/h)*Math.sin(t*1.9)});
+  },update(t,w,h,flow,demoFollow){
+    if(auto){
+      const point=new T.Vector2(.5+Math.min(.15,.106*h/w)*Math.sin(6*t),.5+Math.min(.36,.39*w/h)*Math.sin(t*1.9));
+      move(point);
+      if(current===101)demoFollow(point);
+    }
     uniforms.kClock.value=t;uniforms.kSize.value.set(w,h);
     const now=performance.now();
+    if(current===101)return cut.prepare(now,w,h,flow);
     history.forEach((v,i)=>{
       const sample=path[i],age=sample?(now-sample.now)/430:1;
       if(age>=1)v.w=0;

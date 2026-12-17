@@ -1,4 +1,4 @@
-import {createKanjiFX} from './kanji-fx.js?v=62';
+import {createKanjiFX} from './kanji-fx.js?v=63';
 import {createVeil} from './paper-reveal.js?v=61';
 import {createMistPath} from './mist-path.js';
 import {createSpiralText} from './spiral-text.js?v=60';
@@ -169,14 +169,17 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
     for(const target of [trail.read,trail.write,velocity.read,velocity.write,pressure.read,pressure.write,displacement.read,displacement.write,divergence,curl])target.setSize(nx,ny);
     u.texel.value.set(1/nx,1/ny);
     const buffer=renderer.getDrawingBufferSize(new T.Vector2());composite.setSize(buffer.x,buffer.y);
-    resizeTrail();reset();
+    fx.cut.reset();resizeTrail();reset();
   }
   function follow(event){
-    if(event.target.closest('.studio-controls')){targetPoint=tip=null;return;}
+    if(event.target.closest('.studio-controls')){fx.cut.leave();targetPoint=tip=null;return;}
     if(!hero.classList.contains('neon') || hero.querySelector('canvas.hat-scene')?.hidden){return;}
     const rect=hero.getBoundingClientRect();
     const point=new T.Vector2((event.clientX-rect.left)/rect.width,1-(event.clientY-rect.top)/rect.height);
-    fx.move(point);
+    fx.move(point,event.timeStamp);
+    followBackground(point);
+  }
+  function followBackground(point){
     if(interaction.trail && !u.useTrail.value){
       ink.add(point.x,point.y,performance.now());
       return;
@@ -193,7 +196,8 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
   }
   hero.addEventListener('pointermove',follow);
   hero.addEventListener('pointerdown',follow);
-  hero.addEventListener('pointerleave',()=>{targetPoint=tip=null;customTrail?.leave();ink?.leave();});
+  hero.addEventListener('pointercancel',fx.cut.leave);
+  hero.addEventListener('pointerleave',()=>{fx.cut.leave();targetPoint=tip=null;customTrail?.leave();ink?.leave();});
   function chase(dt,t,mist){
     if(!targetPoint)return;
     const from=tip.clone();
@@ -283,8 +287,15 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
     }
     renderer.clearDepth();renderer.render(world,worldCamera);
     if(worldCamera!==sculptureCamera)renderer.clearDepth();
-    fx.update(t,composite.width,composite.height);
-    renderer.render(sculpture,sculptureCamera);renderer.render(hatScene,sculptureCamera);
+    if(fx.update(t,composite.width,composite.height,u.offset.value,followBackground)){
+      // Leave the scene behind the lettering intact, including the live paper reveal.
+      const alpha=renderer.getClearAlpha();
+      renderer.setRenderTarget(fx.cut.layer);
+      renderer.setClearAlpha(0);renderer.clear();renderer.setClearAlpha(alpha);
+      renderer.render(sculpture,sculptureCamera);
+      pass(fx.cut.material,composite);
+    }else renderer.render(sculpture,sculptureCamera);
+    renderer.render(hatScene,sculptureCamera);
     u.frame.value=composite.texture;u.offset.value=displacement.read.texture;
     pass(present,null);renderer.autoClear=true;
   }

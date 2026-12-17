@@ -13,7 +13,7 @@ enterSound.preload='auto';enterSound.load();
 const icon = new Image();
 icon.src = document.querySelector('link[rel="icon"]').href;
 let flight;
-const flightReady = import('./hat-flight.js?v=62').then(module=>module.createFlight(hero,proof,preview)).then(scene=>{flight=scene;});
+const flightReady = import('./hat-flight.js?v=63').then(module=>module.createFlight(hero,proof,preview)).then(scene=>{flight=scene;});
 const resources = [
   flightReady,
   loadPainting(),
