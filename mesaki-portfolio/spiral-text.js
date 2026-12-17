@@ -85,7 +85,7 @@ export function createSpiralText(){
       void main(){
         float mask=texture2D(words,st).a;
         vec3 haze=mix(vec3(1.),vec3(.80,.95,1.),farMix*.53);
-        gl_FragColor=vec4(mix(ink,haze,farMix),opacity*mask*strength);
+        gl_FragColor=vec4(mix(ink,haze,.12*farMix),opacity*mask*strength);
       }`
   });
   const mesh=new T.Mesh(new T.PlaneGeometry(1,1,2048,8),material);
