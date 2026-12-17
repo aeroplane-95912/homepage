@@ -12,7 +12,7 @@ const glyphs = outlines.map((outline,index) => {
   if (index) {
     group.removeAttribute('id');
     group.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'));
-    wheel.parentNode.insertBefore(group,$('#load-percent'));
+    wheel.parentNode.append(group);
   }
   const [point,edge,lines,letter,sparks] = group.children;
   const commands = {moveTo:'M',lineTo:'L',quadraticCurveTo:'Q',bezierCurveTo:'C'};
@@ -22,7 +22,7 @@ const glyphs = outlines.map((outline,index) => {
   letter.setAttribute('display','none');
   return {group,point,edge,lines,letter,sparks,box};
 });
-const tau = Math.PI * 2;
+
 const ease = t => t * t * (3 - 2 * t);
 const progress = (time, start, duration) => ease(Math.max(0, Math.min(1, (time - start) / duration)));
 const mix = (a, b, t) => a + (b - a) * t;
@@ -53,7 +53,7 @@ function playSwitch(buffer) {
 const icon = new Image();
 icon.src = document.querySelector('link[rel="icon"]').href;
 let flight;
-const flightReady = import('./hat-flight.js?v=55').then(module=>module.createFlight(hero,proof,preview)).then(scene=>{flight=scene;});
+const flightReady = import('./hat-flight.js?v=56').then(module=>module.createFlight(hero,proof,preview)).then(scene=>{flight=scene;});
 const resources = [
   flightReady,
   loadPainting(),
@@ -71,8 +71,22 @@ for (const resource of resources) {
   resource.then(done, done);
 }
 
-let frame, elapsed = 0, trace = 0, lineStart = Infinity;
-const circleStart = 620;
+let frame, elapsed = 0, lineStart = Infinity;
+const loader=$('#loader'),square=$('#load-square');
+function showLoad(fraction){
+  // Each side spans exactly 25 dash periods. Finish with two joined half dashes.
+  const distance=fraction*1000;
+  const pct=fraction===1 ? 100 : Math.min(99,Math.floor(fraction*100));
+  loader.setAttribute('aria-valuenow',pct);
+  percent.textContent=pct+'%';
+  let path='M10 10';
+  for(const [i,command] of ['h','v','h-','v-'].entries()){
+    const length=Math.min(250,distance-250*i);
+    if(length<=0)break;
+    path+=command+length;
+  }
+  square.setAttribute('d',fraction===1?path+'Z':path);
+}
 const lineDuration = 210;
 const rollDuration = 475;
 const rollEnd = lineDuration + rollDuration;
@@ -92,15 +106,12 @@ face.addEventListener('pointermove',event=>{
 });
 function draw(time) {
   elapsed = time;
-  const grow = progress(time,0,620);
+  if(lineStart===Infinity)return;
   const after = time - lineStart;
 
   const width=hero.clientWidth, height=hero.clientHeight;
   const fontScale=Math.min(.133*width,.195*height)/1000;
   const radius=glyphs[0].box.height*fontScale/2;
-  percent.textContent = time >= circleStart && trace < 1 && after < lineDuration ? Math.floor(trace*100)+'%' : '';
-  percent.setAttribute('x', hero.clientWidth/2);
-  percent.setAttribute('y', hero.clientHeight/2 + radius + 24);
   const lift = 8.64*radius;
   const hops = glyphs.map((_,i)=>{
     const launch = takeoff + i*stagger;
@@ -120,11 +131,8 @@ function draw(time) {
     const x = width/2+(target+(1-roll)*travel-width/2)*framing;
     const y = height/2 - framing*lift*hops[i];
     group.setAttribute('transform',`translate(${x} ${y}) rotate(${-360*roll}) scale(${framing*radius/100})`);
-    point.setAttribute('display',!i && time<circleStart ? 'inline' : 'none');
-    point.setAttribute('r',mix(4,100,grow));
-    const traced = i ? 1 : trace;
-    edge.setAttribute('stroke-dasharray',traced === 1 ? 'none' : '1');
-    edge.setAttribute('stroke-dashoffset',1-traced);
+    point.setAttribute('display','none');
+    edge.setAttribute('stroke-dasharray','none');
     const chord=Math.sqrt(94**2-30**2);
     lines.setAttribute('d',[-30,30].map(y=>'M'+(-chord)+' '+y+'H'+mix(-chord,chord,progress(local,0,lineDuration))).join(''));
     edge.style.display=lines.style.display=age>=0 ? 'none' : '';
@@ -146,8 +154,8 @@ function finish(still = true, direct = false) {
   enter.hidden=true;
   enter.onclick=null;
   cancelAnimationFrame(frame);
-  lineStart = circleStart;
-  trace = 1;
+  loader.hidden=true;
+  lineStart = 0;
   draw(lineStart + endAfterCircle);
   hero.classList.add('is-complete');
   $('#stage').style.visibility='hidden';
@@ -164,19 +172,28 @@ function replay() {
   $('#stage').style.visibility='';
   $('.flight-fallback').hidden=true;
   hero.classList.remove('is-complete','neon');
-  trace = 0;
+  loader.hidden=false;
+  showLoad(0);
+  let trace=0,tailStart=null;
   lineStart = Infinity;
   draw(0);
   let nextLanding = 0;
   let start = performance.now();
   function tick(now) {
-    const time = reduced.matches ? Math.max(circleStart,now-start) : now-start;
-    if (time >= circleStart && lineStart === Infinity) {
-      // Smooth real completion events, never advancing beyond loaded assets.
-      const dt = Math.max(0, time - Math.max(circleStart, elapsed));
-      trace = reduced.matches ? settled/resources.length : Math.min(settled / resources.length, trace + dt / 360);
-      if (trace === 1) {
-        draw(time);
+    const time = Math.max(0,now-start);
+    if(lineStart===Infinity){
+      const ready=settled===resources.length;
+      const available=ready ? .95 : Math.min(.95,settled/resources.length);
+      const dt=Math.min(80,Math.max(0,time-elapsed));
+      elapsed=time;
+      trace=reduced.matches ? available : Math.min(available,trace+dt/1000);
+      if(ready && trace>=.95){
+        tailStart ??= time;
+        const t=reduced.matches ? 1 : Math.min(1,(time-tailStart)/1200);
+        trace=t===1 ? 1 : .95+.05*t*(2-t);
+      }
+      showLoad(trace);
+      if(trace===1){
         enter.hidden=false;
         enter.onclick=event=>{
           enterSound.currentTime=0;enterSound.play().catch(()=>{});
@@ -189,12 +206,16 @@ function replay() {
           enter.classList.add('is-pressed');
           enter.onclick=null;
           if(reduced.matches) return finish();
+          loader.hidden=true;
           lineStart=time;
+          draw(time);
           start=performance.now()-time;
           frame=requestAnimationFrame(tick);
         };
         return;
       }
+      frame=requestAnimationFrame(tick);
+      return;
     }
     if(time-lineStart >= 520) enter.hidden=true;
     draw(time);

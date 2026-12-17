@@ -86,3 +86,14 @@ body:has(.hero.neon) .site-header { color:#151515; }
 .enter.is-pressed .enter-ripple {display:none;}
 
 .studio-controls{display:none}.hero.is-complete .studio-controls{display:flex;position:absolute;z-index:4;left:12px;bottom:12px;flex-wrap:wrap;gap:8px;padding:8px;color:white;background:#17211bea;font-size:12px;max-width:90vw}.studio-controls label{display:grid;gap:2px}.studio-controls select{color:#fff;background:#25362b;border:1px solid #829086;max-width:42vw}
+
+#loader:not([hidden]){
+  position:absolute;inset:0;z-index:6;display:grid;place-items:center;
+  background:#000;--side:min(55vw,40dvh,330px);color:#43ff47;
+}
+#loader svg{width:var(--side);height:var(--side);fill:none;stroke:currentColor}
+#load-percent{font:700 66px Arial,sans-serif;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.hero:has(#loader:not([hidden])) .enter{color:#43ff47}
+.hero:has(#loader:not([hidden])) .enter-face{top:calc(50% + min(27.5vw,20dvh,165px) + min(18px,2dvh));background:rgb(67 255 71 / 6%)}
+.hero:has(#loader:not([hidden])) .enter-frame{color:#43ff47}
+body:has(#loader:not([hidden])){background:#000;overflow:hidden}

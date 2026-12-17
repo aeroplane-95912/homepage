@@ -32,7 +32,7 @@ export async function createFlight(hero,settings,preview) {
   const controls=[
     ['paper','白の色味',0,250,143],
     ...typeControls,
-    ['size','文字サイズ',25,400,111],['weight','線の太さ',75,165,92],['corner','角ばり',0,100,100],
+    ['size','文字サイズ',25,400,134],['weight','線の太さ',75,165,92],['corner','角ばり',0,100,100],
     ['float','揺れ幅',0,1000,83],['speed','揺れの速さ',0,1000,258],['tilt','揺れの傾き',0,1000,396],
     ['gloss','光沢',0,100,100],['depth','押し出しの厚み',5,1000,290],
     ['power','反射光量',0,2500,2500],
