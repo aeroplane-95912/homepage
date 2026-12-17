@@ -53,7 +53,7 @@ export function createSpiralText(){
       uniform vec4 phase;
       uniform float pitch,height,frequency,bob,bend;
       varying vec2 st;
-      varying float strength;
+      varying float strength,farMix;
       void main(){
         // s is angular distance along a logarithmic spiral. An equal step
         // in s makes the same *relative* change in radius at every depth.
@@ -73,6 +73,7 @@ export function createSpiralText(){
         vec2 p=radius*vec2(cos(a),sin(a));
         gl_Position=vec4(2.*p/viewport,0.,1.);
         st=vec2(s*frequency+phase.x+.08,uv.y);
+        farMix=1.-smoothstep(-1.95,-.43,depth);
         strength=smoothstep(-4.4,-2.55,depth)*(1.-smoothstep(edge-.24,edge,depth));
       }`,
     fragmentShader:`
@@ -80,10 +81,11 @@ export function createSpiralText(){
       uniform vec3 ink;
       uniform float opacity;
       varying vec2 st;
-      varying float strength;
+      varying float strength,farMix;
       void main(){
         float mask=texture2D(words,st).a;
-        gl_FragColor=vec4(ink,opacity*mask*strength);
+        vec3 haze=mix(vec3(1.),vec3(.80,.95,1.),farMix*.53);
+        gl_FragColor=vec4(mix(ink,haze,farMix),opacity*mask*strength);
       }`
   });
   const mesh=new T.Mesh(new T.PlaneGeometry(1,1,2048,8),material);

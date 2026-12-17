@@ -1,6 +1,7 @@
 import {createVeil} from './paper-reveal.js?v=57';
 import {createMistPath} from './mist-path.js';
-import {createSpiralText} from './spiral-text.js';
+import {createSpiralText} from './spiral-text.js?v=58';
+import {createLatinFlight} from './latin-flight.js';
 import {createVortex} from './vortex.js?v=53';
 import {createInk,liquids} from './liquid.js';
 import {createTrail} from './trail-motion.js';
@@ -22,6 +23,7 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
   const paper=new T.Vector3();
   const vortex=createVortex();
   const text=createSpiralText();
+  const latin=createLatinFlight();
 
   function changeMotion(id) {
     interaction.trail=id;
@@ -269,6 +271,7 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
       text.update(w,h,still ? 0 : delta,interaction);
       renderer.setRenderTarget(composite);
       renderer.render(text.scene,ortho);
+      latin.draw(renderer,t,w/h);
     }else{
       renderer.setClearColor(0xffffff);renderer.clear();renderer.setClearColor(0);
     }
