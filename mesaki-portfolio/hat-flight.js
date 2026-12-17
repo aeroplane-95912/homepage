@@ -4,7 +4,7 @@ import {liquids} from './liquid.js';
 import {motions as originalTrails} from './trail-motion.js';
 import {extrudedGlyph} from './ribbon-type.js?v=41';
 import {lights,fluids} from './studio-options.js?v=53';
-import {createForest} from './forest.js?v=60';
+import {createForest} from './forest.js?v=61';
 import {forestSettings} from './forest-settings.js?v=53';
 import {createGallery} from './gallery.js?v=29';
 import * as T from 'three';
@@ -30,6 +30,7 @@ export async function createFlight(hero,settings,preview) {
   const lighting=settings.light,fluid=settings.fluid.id;
   const trails=[...liquids,...originalTrails];
   const controls=[
+    ['paperOpacity','白の不透明度',0,100,60],
     ['paper','白の色味',0,250,143],
     ...typeControls,
     ['size','文字サイズ',25,400,134],['weight','線の太さ',75,165,92],['corner','角ばり',0,100,100],
@@ -46,6 +47,7 @@ export async function createFlight(hero,settings,preview) {
   const type={trail:trails.find(([id])=>id===params.get('trail'))?.[0] || ''};
   type.typeColor=/^[a-f0-9]{6}$/i.test(params.get('typeColor'))?params.get('typeColor'):typeColor;
   type.mist=params.get('brush')==='mist';
+  type.veil=params.get('reveal')==='veil';
   type.full=params.get('reveal')==='full';
   type.vortex=params.get('vortex')==='paper'?null:readVortex(params);
   hero.classList.toggle('has-vortex',Boolean(type.vortex && type.full));
@@ -244,7 +246,7 @@ export async function createFlight(hero,settings,preview) {
       input.name=id;
       label.append(caption,input);
       const group=typeControls.some(([key])=>key===id)?textPanel:
-        ['paper','radius','recovery','lag','halo','mistTime'].includes(id)?bgPanel:panel;
+        ['paperOpacity','paper','radius','recovery','lag','halo','mistTime'].includes(id)?bgPanel:panel;
       group.append(label);
     }
     const trailLabel=document.createElement('label');
@@ -287,9 +289,11 @@ export async function createFlight(hero,settings,preview) {
     const modeLabel=document.createElement('label'),mode=document.createElement('select');
     modeLabel.append('表示方法',mode);
     mode.add(new Option('カーソルで見せる','cursor'));
+    mode.add(new Option('半透明の白','veil'));
     mode.add(new Option('全面で見る','full'));
-    mode.value=type.full?'full':'cursor';
+    mode.value=type.full?'full':type.veil?'veil':'cursor';
     mode.onchange=()=>{
+      type.veil=mode.value==='veil';
       type.full=mode.value==='full';
       const url=new URL(location.href);
       url.searchParams.set('reveal',mode.value);
@@ -323,6 +327,7 @@ export async function createFlight(hero,settings,preview) {
       const useMist=type.mist&&!brushLabel.hidden;
       bgPanel.querySelector('[name=mistTime]').parentElement.hidden=!useMist;
       bgPanel.querySelector('[name=recovery]').parentElement.hidden=useMist;
+      bgPanel.querySelector('[name=paperOpacity]').parentElement.hidden=!type.vortex||!type.veil;
       modeLabel.hidden=!type.vortex;
       adjust.hidden=!type.vortex;
       if(type.vortex)adjust.href=writeVortex(new URL('vortex.html',location.href),type.vortex);

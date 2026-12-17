@@ -10,7 +10,7 @@ export function createVeil(uniforms,vertexShader){
       uniform sampler2D trailMap;
       uniform vec2 metric;
       uniform vec3 paper;
-      uniform float clock,radius,halo,mist;
+      uniform float clock,radius,halo,mist,paperOpacity;
       float hash(vec2 p){
         vec3 q=fract(p.xyx*.1031);
         q+=dot(q,q.yzx+33.33);
@@ -42,11 +42,11 @@ export function createVeil(uniforms,vertexShader){
           ink*=1.-smoothstep(.28,1.,a);
           ink*=smoothstep(.02,.20,trail.r);
           ink*=1.+a*(.85*(grain-.5)+.52*fleck);
-          gl_FragColor=vec4(surface,1.-clamp(ink,0.,1.));
+          gl_FragColor=vec4(surface,paperOpacity*(1.-clamp(ink,0.,1.)));
           return;
         }
         float age=trail.r;
-        if(age<.001){gl_FragColor=vec4(surface,1.);return;}
+        if(age<.001){gl_FragColor=vec4(surface,paperOpacity);return;}
         float rough=.15*(noise(p*2.8+drift)-.5)+.072*(noise(7.*p-drift)-.5)
                    +.041*(noise(17.*p+drift)-.5)+.019*(grain-.5);
         float d=age-.20+rough;
@@ -54,7 +54,7 @@ export function createVeil(uniforms,vertexShader){
         float dust=step(.979,grain)*smoothstep(.01,.07,age);
         vec3 edge=mix(surface,vec3(.86,.81,1.),light);
         edge+=halo*(.45*light+.22*dust);
-        gl_FragColor=vec4(edge,1.-smoothstep(-.016,.046,d));
+        gl_FragColor=vec4(edge,paperOpacity*(1.-smoothstep(-.016,.046,d)));
       }`
   });
 }

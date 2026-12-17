@@ -1,4 +1,4 @@
-import {createVeil} from './paper-reveal.js?v=57';
+import {createVeil} from './paper-reveal.js?v=61';
 import {createMistPath} from './mist-path.js';
 import {createSpiralText} from './spiral-text.js?v=60';
 import {createLatinFlight} from './latin-flight.js?v=60';
@@ -67,6 +67,7 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
   for(const k of ['texel','metric','size','from','to','force'])uniform(k,new T.Vector2());
   for(const k of ['dt','clock','radius','front','density','light','drive','restore','elapsed'])uniform(k,0);
   uniform('paper',paper);
+  uniform('paperOpacity',1);
   uniform('halo',1);
   uniform('mist',0);
   let mistPath;
@@ -252,7 +253,8 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
       u.radius.value=interaction.radius/100;
       if(interaction.vortex){
         const warp=fluid==='F01' ? .46 : 0;
-        if(interaction.full || Number.isFinite(idleSeconds)){
+        u.paperOpacity.value=interaction.veil?interaction.paperOpacity/100:1;
+        if(interaction.full || interaction.veil || Number.isFinite(idleSeconds)){
           pass(vortex.update(interaction.vortex,t,w,h,u.offset.value,warp),composite);
         }
         u.mist.value=mist?1:0;
