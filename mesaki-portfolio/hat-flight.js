@@ -4,7 +4,7 @@ import {liquids} from './liquid.js';
 import {motions as originalTrails} from './trail-motion.js';
 import {extrudedGlyph} from './ribbon-type.js?v=41';
 import {lights,fluids} from './studio-options.js?v=53';
-import {createForest} from './forest.js?v=63';
+import {createForest} from './forest.js?v=64';
 import {forestSettings} from './forest-settings.js?v=53';
 import {createGallery} from './gallery.js?v=29';
 import * as T from 'three';
@@ -329,7 +329,7 @@ export async function createFlight(hero,settings,preview) {
     const gallery=document.createElement('a');gallery.href='liquid.html';gallery.textContent='液体50案を比較';panel.append(gallery);
     const fxLink=document.createElement('a');
     const fxURL=new URL(location.href);fxURL.searchParams.set('edit','fx');
-    fxLink.href=fxURL;fxLink.textContent='漢字の効果100案';panel.append(fxLink);
+    fxLink.href=fxURL;fxLink.textContent='漢字の効果・空洞を比較';panel.append(fxLink);
     hero.append(panel);
   }
   const eye=letters[0], hat=new T.Group();

@@ -1,4 +1,4 @@
-import {createCut} from './kanji-cut.js?v=63';
+import {createCut,firstCut,lastCut,shapes,palettes} from './kanji-cut.js?v=64';
 import * as T from 'three';
 
 const textures='発光ピクセル 水玉 印刷網点 縦の雨 稲妻 大理石 蜂の巣 砂鉄 光ファイバー 黒い格子'.split(' ');
@@ -72,7 +72,7 @@ export function createKanjiFX(hero){
     kMode:{value:0},kGrain:{value:14},kColor:{value:new T.Color()}};
   const path=[];
   function move(point,now=performance.now()){
-    if(current===101)return cut.move(point,now);
+    if(current>=firstCut)return cut.move(point,now);
     if(now-last<17)path.shift();
     path.unshift({x:point.x,y:point.y,now});
     path.length=Math.min(10,path.length);last=now;
@@ -81,19 +81,21 @@ export function createKanjiFX(hero){
     cut.reset();path.length=0;
     current=n;
     uniforms.kMode.value=n-1;
-    if(n===101){uniforms.kMode.value=-1;return;}
+    if(n>=firstCut){cut.select(n);uniforms.kMode.value=-1;return;}
     if(!n)return;
     const m=Math.floor((n-1)/10),k=(n-1)%10;
     uniforms.kGrain.value=[15,6,10,21,8,4,12,25,5,9][(m+3*k)%10];
     uniforms.kColor.value.set('#'+inks[(m*3+k)%10]).convertLinearToSRGB();
   }
-  choose(Number.isInteger(id)&&id>=0&&id<=101?id:101);
+  choose(Number.isInteger(id)&&id>=0&&id<=lastCut?id:firstCut);
   if(url.searchParams.get('edit')==='fx'){
     const panel=document.createElement('div');
     panel.className='studio-controls fx-panel';
     panel.innerHTML='<div class="type-tools"><button>←</button><select aria-label="漢字の効果"></select><button>→</button><button aria-pressed="false">自動デモ</button><button>URLコピー</button></div>';
     const menu=panel.querySelector('select');
-    menu.add(new Option('K101 液体・ピクセルの空洞','101'));
+    const group=document.createElement('optgroup');group.label='空洞の形';
+    shapes.forEach(([name],i)=>group.append(new Option(name,'shape'+i)));
+    menu.append(group);
     menu.add(new Option('効果なし','0'));
     motions.forEach((motion,j)=>{
       const group=document.createElement('optgroup');group.label=motion;
@@ -103,16 +105,43 @@ export function createKanjiFX(hero){
       });
       menu.append(group);
     });
-    menu.value=current;
     const [prev,next,demo,copy]=panel.querySelectorAll('button');
-    function change(n){
-      choose(n);menu.value=n;
-      const link=new URL(location.href);link.searchParams.set('fx',code(n));window.history.replaceState(null,"",link);
+    const swatches=document.createElement('div'),label=document.createElement('output');
+    swatches.className='fx-colors';
+    const chips=palettes.map(([name,outer,inner],i)=>{
+      const button=document.createElement('button');
+      button.title=name;button.ariaLabel=name;
+      button.style.background='linear-gradient(135deg,#'+outer+',#'+inner+')';
+      button.onclick=()=>change(current-colorIndex()+i);
+      swatches.append(button);
+      return button;
+    });
+    swatches.append(label);
+    panel.append(swatches);
+    function colorIndex(){return (current-firstCut)%palettes.length;}
+    function reflect(){
+      swatches.hidden=current<firstCut;
+      if(swatches.hidden){menu.value=current;return;}
+      menu.value='shape'+Math.floor((current-firstCut)/palettes.length);
+      label.textContent=code(current)+' '+palettes[colorIndex()][0];
+      chips.forEach((chip,i)=>chip.ariaPressed=String(colorIndex()===i));
     }
-    menu.onchange=()=>change(Number(menu.value));
-    prev.onclick=()=>change(current<=1?101:current-1);
-    next.onclick=()=>change(current%101+1);
-    demo.onclick=()=>{auto=!auto;cut.leave();demo.ariaPressed=String(auto);demo.textContent=auto?'停止':'自動デモ';};
+    reflect();
+    function updateUrl(){
+      const link=new URL(location.href);
+      link.searchParams.set('fx',code(current));
+      if(auto)link.searchParams.set('demo','1');else link.searchParams.delete('demo');
+      window.history.replaceState(null,'',link);
+    }
+    function change(n){
+      choose(n);reflect();updateUrl();
+    }
+    menu.onchange=()=>change(menu.value.startsWith('shape')
+      ?firstCut+Number(menu.value.slice(5))*palettes.length+(current>=firstCut?colorIndex():0)
+      :Number(menu.value));
+    prev.onclick=()=>change(current<=1?lastCut:current-1);
+    next.onclick=()=>change(current%lastCut+1);
+    demo.onclick=()=>{auto=!auto;cut.leave();demo.ariaPressed=String(auto);demo.textContent=auto?'停止':'自動デモ';updateUrl();};
     if(url.searchParams.get('demo')==='1')demo.click();
     copy.onclick=async()=>{
       await navigator.clipboard.writeText(location.href);
@@ -128,11 +157,11 @@ export function createKanjiFX(hero){
     if(auto){
       const point=new T.Vector2(.5+Math.min(.15,.106*h/w)*Math.sin(6*t),.5+Math.min(.36,.39*w/h)*Math.sin(t*1.9));
       move(point);
-      if(current===101)demoFollow(point);
+      if(current>=firstCut)demoFollow(point);
     }
     uniforms.kClock.value=t;uniforms.kSize.value.set(w,h);
     const now=performance.now();
-    if(current===101)return cut.prepare(now,w,h,flow);
+    if(current>=firstCut)return cut.prepare(now,w,h,flow);
     history.forEach((v,i)=>{
       const sample=path[i],age=sample?(now-sample.now)/430:1;
       if(age>=1)v.w=0;
