@@ -1,7 +1,8 @@
+import {createKanjiFX} from './kanji-fx.js?v=62';
 import {createVeil} from './paper-reveal.js?v=61';
 import {createMistPath} from './mist-path.js';
 import {createSpiralText} from './spiral-text.js?v=60';
-import {createLatinFlight} from './latin-flight.js?v=60';
+import {createLatinFlight} from './latin-flight.js?v=62';
 import {createVortex} from './vortex.js?v=53';
 import {createInk,liquids} from './liquid.js';
 import {createTrail} from './trail-motion.js';
@@ -23,6 +24,7 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
   const paper=new T.Vector3();
   const vortex=createVortex();
   const text=createSpiralText();
+  const fx=createKanjiFX(hero);
   const latin=createLatinFlight();
 
   function changeMotion(id) {
@@ -133,6 +135,7 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
   switchFluid(fluid);
   function deform(material,enabled){
     material.onBeforeCompile=shader=>{
+      fx.bind(shader);
       Object.assign(shader.uniforms,{flowMap:u.offset,flowMetric:u.metric,flowOn:enabled});
       shader.vertexShader='uniform sampler2D flowMap;uniform vec2 flowMetric;uniform float flowOn;\n'+shader.vertexShader.replace('#include <project_vertex>',`#include <project_vertex>
         vec2 fieldUV=gl_Position.xy/gl_Position.w*.5+.5;
@@ -173,6 +176,7 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
     if(!hero.classList.contains('neon') || hero.querySelector('canvas.hat-scene')?.hidden){return;}
     const rect=hero.getBoundingClientRect();
     const point=new T.Vector2((event.clientX-rect.left)/rect.width,1-(event.clientY-rect.top)/rect.height);
+    fx.move(point);
     if(interaction.trail && !u.useTrail.value){
       ink.add(point.x,point.y,performance.now());
       return;
@@ -279,6 +283,7 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
     }
     renderer.clearDepth();renderer.render(world,worldCamera);
     if(worldCamera!==sculptureCamera)renderer.clearDepth();
+    fx.update(t,composite.width,composite.height);
     renderer.render(sculpture,sculptureCamera);renderer.render(hatScene,sculptureCamera);
     u.frame.value=composite.texture;u.offset.value=displacement.read.texture;
     pass(present,null);renderer.autoClear=true;

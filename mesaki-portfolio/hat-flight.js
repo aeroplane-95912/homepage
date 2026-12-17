@@ -4,27 +4,12 @@ import {liquids} from './liquid.js';
 import {motions as originalTrails} from './trail-motion.js';
 import {extrudedGlyph} from './ribbon-type.js?v=41';
 import {lights,fluids} from './studio-options.js?v=53';
-import {createForest} from './forest.js?v=61';
+import {createForest} from './forest.js?v=62';
 import {forestSettings} from './forest-settings.js?v=53';
 import {createGallery} from './gallery.js?v=29';
 import * as T from 'three';
 import {GLTFLoader} from './vendor/three/loaders/GLTFLoader.js';
 import {createHat} from './hat-model.js?v=37';
-
-const rollAxis = new T.Vector3(.61,.49,.62).normalize();
-const baseOrientation = new T.Quaternion().setFromEuler(new T.Euler(.42,-.65,-.18));
-
-const orbitRate = 1.02;
-const orbitSpeed = 10;
-const project = new T.Vector3();
-
-// The two oscillator components retain the launch velocity. Varying the
-// angular rate continuously adds tangential acceleration through the turns.
-function position(time, aspect) {
-  const phase = orbitRate*time + .15*(1-Math.cos(.92*time));
-  const sin = Math.sin(phase), cos = Math.cos(phase);
-  return new T.Vector3(aspect*(-.12+.53*sin+.12*cos), .10-.31*sin-.24*cos, .27*cos);
-}
 
 export async function createFlight(hero,settings,preview) {
   const lighting=settings.light,fluid=settings.fluid.id;
@@ -99,11 +84,7 @@ export async function createFlight(hero,settings,preview) {
     geometry.scale(1000,1000,1000); geometry.computeBoundingBox();
     const glyph=new T.Mesh(geometry,ink);
     const height=geometry.boundingBox.max.y*2;
-    const outline=hero.querySelectorAll('#stage > g > path:nth-child(4)')[i].getBBox();
     glyph.userData.originalHeight=height;
-    if(outline.height>0)geometry.scale(outline.width/(2*geometry.boundingBox.max.x),outline.height/height,1);
-    geometry.computeBoundingBox();
-    glyph.userData.flat=geometry;
     glyph.userData.ribbon=makeGlyph(i,height);
     glyph.userData.steel=source.material.clone();
     glyph.userData.steel.metalness=.95;glyph.userData.steel.roughness=.43-type.gloss*.0036;
@@ -141,7 +122,7 @@ export async function createFlight(hero,settings,preview) {
     reflections.needsUpdate=true;reflected?.dispose();reflected=pmrem.fromEquirectangular(reflections);sculpture.environment=reflected.texture;letters.forEach(letter=>letter.userData.steel.envMapIntensity=type.power/100);
   }
   setLight(lighting);
-  if(preview){
+  if(preview&&params.get('edit')!=='fx'){
     const panel=document.createElement('div');panel.className='studio-controls';
     for(const [label,options,selected,apply] of [
       ['照明',lights,lighting.id,setLight],['液体',fluids,fluid,f=>forest.switchFluid(f.id)]
@@ -346,59 +327,26 @@ export async function createFlight(hero,settings,preview) {
     panel.prepend(toolbar,bgPanel,textPanel);
     reflectPreset();
     const gallery=document.createElement('a');gallery.href='liquid.html';gallery.textContent='液体50案を比較';panel.append(gallery);
+    const fxLink=document.createElement('a');
+    const fxURL=new URL(location.href);fxURL.searchParams.set('edit','fx');
+    fxLink.href=fxURL;fxLink.textContent='漢字の効果100案';panel.append(fxLink);
     hero.append(panel);
   }
   const eye=letters[0], hat=new T.Group();
   hat.add(model); const hatScene=new T.Scene();hatScene.add(hat,key.clone(),new T.HemisphereLight(0xffffff,0xafcfbc,2.8));
-  let time=0, aspect=1, hit=null, active=false, playing=false, frame=0, previous=0;
-  const ray=new T.Raycaster(), bounds=new T.Box3(), coord=new T.Vector2();
-  // Offsets and velocities use viewport heights; horizontal offsets use widths
-  // so the impulse and relative positions survive an orientation change.
-  let rowOffset=0;
-  function dimensions() {
+  let time=0,aspect=1,active=false,playing=false,frame=0,previous=0;
+  function dimensions(){
     aspect=hero.clientWidth/hero.clientHeight;
     renderer.setSize(hero.clientWidth,hero.clientHeight,false);
     camera.aspect=aspect;camera.updateProjectionMatrix();
-    const glyphScale=Math.min(.133*aspect,.195)/1000;
-    const widthOf=letter=>letter.userData.flat.boundingBox.max.x-letter.userData.flat.boundingBox.min.x;
-    rowOffset=(widthOf(letters[0])-widthOf(letters[3]))*glyphScale/4;
-    letters.forEach((letter,i)=>{
-      letter.position.set((i-1.5)*.156*aspect+rowOffset,0,0);
-      letter.scale.setScalar(glyphScale);
-      letter.scale.z=glyphScale*.007;
-    });
     hat.scale.setScalar(2*Math.min(.109*aspect,.14));
-  }
-  function pose(t) {
-    hat.position.copy(position(t*orbitSpeed,aspect));
-    hat.quaternion.setFromAxisAngle(rollAxis,2.7*t+.23*Math.sin(1.5*t)).multiply(baseOrientation);
-    hat.rotateY(.62*t);
-  }
-  // Probe the projected, filled left stroke. A hit requires a ray through
-  // visible ink AND an actual hat triangle in front of that ink.
-  function touches() {
-    hat.updateMatrixWorld(true);eye.updateMatrixWorld(true);
-    bounds.setFromObject(hat);
-    const box=eye.geometry.boundingBox, sx=eye.scale.x, ex=eye.position.x;
-    if(bounds.max.x/(1-bounds.max.z/3) < ex+box.min.x*sx-.05*aspect) return false;
-    for(let col=0;col<=3;col++) for(let row=0;row<=20;row++) {
-      project.set(ex+(box.min.x+2+col*45)*sx,(box.min.y+16+(box.max.y-box.min.y-32)*row/20)*sx,0).project(camera);
-      coord.set(project.x,project.y); ray.setFromCamera(coord,camera);
-      const inkHit=ray.intersectObject(eye,false)[0];
-      if(inkHit && ray.intersectObject(hat,true)[0]?.distance < inkHit.distance) return true;
-    }
-    return false;
   }
   // Different dominant axes and rhythms keep the four glyphs from tilting in unison.
   const tiltAxes=[
     [.86,.32,-.17,.92,.3],[-.26,.94,.23,1.13,2.4],
     [.48,-.72,.42,.83,4.8],[-.81,-.33,-.37,1.04,1.6]
   ];
-  function afterHit() {
-    const dt=time-hit.time;
-    const lerp=T.MathUtils.lerp, smooth=T.MathUtils.smoothstep;
-    const t=Math.min(1,dt/1.05),turn=.7*(1-(1-t)**1.65);
-    const pull=smooth(dt,1.15,2.22),grow=smooth(dt,0,.28);
+  function arrange(){
     const base=Math.min(.133*aspect,.195)/1000;
     const finalScale=base*1.4*1.15*.83*type.size/100;
     const sizes=letters.map(l=>l.userData.ribbon.boundingBox.max.y*2*finalScale);
@@ -406,19 +354,12 @@ export async function createFlight(hero,settings,preview) {
     const gap=Math.max(.002,(Math.min(.18,.17*aspect)-oldHeight)/3);
     let top=(sizes.reduce((a,b)=>a+b,0)+3*gap)/2;
     letters.forEach((letter,i)=>{
-      const dir=[.35,2.5,-1.65,-.45][i], theta=turn*2*Math.PI;
-      const outward=Math.sin(theta)*.27, bend=(1-Math.cos(theta))*.15;
-      const row=(i-1.5)*.156*aspect+rowOffset;
       letter.geometry=letter.userData.ribbon;letter.material=letter.userData.steel;
-      const startScale=base*letter.userData.flat.boundingBox.max.y/letter.geometry.boundingBox.max.y;
-      const scale=lerp(startScale,finalScale,grow);letter.scale.set(scale,scale,scale*lerp(.007,type.depth/100,grow));
-      letter.position.set(lerp(row+aspect*(outward*Math.cos(dir)-bend*Math.sin(dir)),0,pull),
-        lerp(outward*Math.sin(dir)+bend*Math.cos(dir),top-sizes[i]/2,pull),
-        lerp(.46*Math.sin(theta+(i%2)*Math.PI),0,pull));
+      letter.scale.set(finalScale,finalScale,finalScale*type.depth/100);
+      letter.position.set(0,top-sizes[i]/2,0);
       top-=sizes[i]+gap;
-      const spin=turn*(1-pull)+3*pull;
-      letter.rotation.set(.54*Math.sin(theta+i)*grow*(1-pull),2*Math.PI*spin*(i%2?-1:1),.55*Math.sin(theta)*(1-pull));
-      const fade=stillFrame?0:smooth(dt,1.9,3.1);
+      letter.rotation.set(0,0,0);
+      const fade=stillFrame?0:1;
       const phase=floatPhase+i*.57,amp=type.float*.00015*fade,tilt=type.tilt*.00155*fade;
       letter.position.x+=amp*.48*Math.sin(phase*.81);
       letter.position.y+=amp*(.77*Math.sin(phase)+.23*Math.sin(phase*.61+.8));
@@ -431,61 +372,29 @@ export async function createFlight(hero,settings,preview) {
     });
     const seated=eye.quaternion.clone();
     const target=new T.Vector3(0,sizes[0]/2+hat.scale.y*.092,.028).applyQuaternion(seated).add(eye.position);
-    hat.position.copy(position(hit.time*orbitSpeed,aspect));
-    hat.position.x+=aspect*.30*Math.sin(turn*2*Math.PI);
-    hat.position.y+=.17*(1-Math.cos(turn*2*Math.PI));
-    hat.position.z+=.25*Math.sin(turn*2*Math.PI);
-    hat.position.lerp(target,pull);
-    hat.quaternion.slerp(seated.multiply(new T.Quaternion().setFromEuler(new T.Euler(.10,-.18,-.10))),pull);
+    hat.position.copy(target);
+    hat.quaternion.copy(seated).multiply(new T.Quaternion().setFromEuler(new T.Euler(.10,-.18,-.10)));
   }
-  let floatPhase=0;
-  let landingTime=0, stillFrame=false;
-  function render(delta=0) {
-    eye.visible=true;
-    pose(time);
-    if(hit) afterHit();
-    const galleryTime=hit ? time-hit.time-4.2 : 0;
-    const changed=stillFrame || (hit && time-hit.time>=.34);
-    hero.classList.toggle('neon',Boolean(changed));
-    ink.color.setHex(changed ? 0x92ffbc : 0x139447);
-    const age=stillFrame?forestSettings.complete:(hit ? time-hit.time-.34 : 0);
-    const exhibitionCamera=galleryView(galleryTime,aspect);
-    forest.draw(age,delta,scene,galleryTime>0 ? exhibitionCamera : camera,stillFrame,sculpture,camera,changed,hatScene);
+  let floatPhase=0,stillFrame=false;
+  function render(delta=0){
+    arrange();
+    forest.draw(time,delta,scene,galleryView(time-4.2,aspect),stillFrame,sculpture,camera,true,hatScene);
   }
-  function tick(now) {
-    // Preserve offscreen motion; small contact steps prevent tunneling.
-    const delta=Math.max(0,(now-previous)/1000);
-    if(hit)floatPhase+=Math.min(delta,.1)*type.speed*.012;
-    const next=hit ? time+delta : Math.min(time+Math.min(.1,delta),8/orbitSpeed);
-    // Substeps are only needed for the initial contact. Keep the orbit clock live afterwards.
-    if(hit)time=next;
-    previous=now;
-    while(time<next) {
-      const dt=Math.min(next-time,1/360);
-      time+=dt;
-
-      if(!hit && time*orbitSpeed>4.7 && time*orbitSpeed<6.65) {
-        pose(time);
-        if(touches()) {
-          const v=position(time*orbitSpeed+.001,aspect).sub(position(time*orbitSpeed-.001,aspect)).multiplyScalar(500*orbitSpeed);
-          hit={time,vx:v.x/aspect,vy:v.y};
-        }
-      }
-    }
+  function tick(now){
+    const delta=Math.min(.1,Math.max(0,(now-previous)/1000));
+    previous=now;time+=delta;floatPhase+=delta*type.speed*.012;
     render(delta);
-    frame=requestAnimationFrame(tick);
+    if(playing)frame=requestAnimationFrame(tick);
   }
   new ResizeObserver(()=>{if(active){dimensions();render();}}).observe(hero);
   function stop() {
     cancelAnimationFrame(frame);active=false;playing=false;canvas.hidden=true;
   }
   stop();
-  return {stop,start(still, landedAt=performance.now(), direct=false) {
-    landingTime=landedAt;stillFrame=still;forest.reset();
-    stop();floatPhase=0;time=0;hit=null;active=true;playing=!still;
-    letters.forEach(letter=>{letter.geometry=letter.userData.flat;letter.rotation.set(0,0,0);letter.material=ink;});hat.visible=playing;canvas.hidden=false;
-    forest.resetText();
-    if((still || direct) && preview){hit={time:0};time=direct?16.2:3;hat.visible=true;}
+  return {stop,start(still){
+    stop();stillFrame=still;forest.reset();forest.resetText();
+    floatPhase=0;time=16.2;active=true;playing=!still;canvas.hidden=false;
+    hero.classList.add('neon');
     dimensions();render();
     previous=performance.now();
     if(playing) frame=requestAnimationFrame(tick);

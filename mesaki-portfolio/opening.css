@@ -97,3 +97,11 @@ body:has(.hero.neon) .site-header { color:#151515; }
 .hero:has(#loader:not([hidden])) .enter-face{top:calc(50% + min(27.5vw,20dvh,165px) + min(18px,2dvh));background:rgb(67 255 71 / 6%)}
 .hero:has(#loader:not([hidden])) .enter-frame{color:#43ff47}
 body:has(#loader:not([hidden])){background:#000;overflow:hidden}
+.hero:has(#loader:not([hidden])) :is(.enter,.enter-frame),#loader:not([hidden]){color:var(--lime,#acff23)}
+#loader svg,.enter-label{filter:var(--glow)}
+#loader.leaving svg{visibility:hidden}
+body:has(#loader:not([hidden])) .site-header{visibility:hidden}
+.hero .load-tools{display:flex;z-index:12;align-items:center}
+.hero.is-complete .load-tools{display:none}
+.fx-panel .type-tools button[aria-pressed=true]{background:#acff23;color:black}
+.fx-panel .type-tools select{padding:5px}

@@ -17,7 +17,7 @@ function sculpt(letter){
   const points=strokes[letter].map(p=>new T.Vector3(...p));
   const closed='AIO'.includes(letter);
   const path=new T.CatmullRomCurve3(points,closed,'centripetal');
-  const radius=.084,steps=176,sides=20;
+  const radius=.089,steps=176,sides=32;
   const tube=new T.TubeGeometry(path,steps,radius,sides,closed);
   const pos=tube.attributes.position;
   // Round the four edges of the section and twist it along the stroke.
@@ -26,18 +26,29 @@ function sculpt(letter){
     const twist=.52*Math.sin(u*2*Math.PI);
     for(let j=0;j<=sides;j++){
       const a=j/sides*2*Math.PI;
-      const r=radius/Math.pow(Math.cos(a-twist)**4+Math.sin(a-twist)**4,.25);
-      const point=center.clone().addScaledVector(tube.normals[i],-r*Math.cos(a))
-        .addScaledVector(tube.binormals[i],r*Math.sin(a));
+      const c=Math.cos(a),s=Math.sin(a);
+      const r=radius/(c**8+s**8)**.125; 
+      const x=r*c,y=r*s*.92;
+      const point=center.clone().addScaledVector(tube.normals[i],y*Math.sin(twist)-x*Math.cos(twist))
+        .addScaledVector(tube.binormals[i],x*Math.sin(twist)+y*Math.cos(twist));
       pos.setXYZ(i*(sides+1)+j,point.x,point.y,point.z);
     }
   }
   const parts=[tube];
-  if(!closed)for(const p of [points[0],points.at(-1)]){
-    parts.push(new T.SphereGeometry(radius,20,12).translate(p.x,p.y,p.z));
+  tube.computeVertexNormals();
+  for(let i=0;i<=steps;i++){
+    const j=i*(sides+1),n=tube.attributes.normal;
+    const v=new T.Vector3().fromBufferAttribute(n,j).add(new T.Vector3().fromBufferAttribute(n,j+sides)).normalize();
+    for(const k of [j,j+sides])n.setXYZ(k,v.x,v.y,v.z);
+  }
+  if(!closed)for(const i of [0,steps]){
+    const cap=new T.CircleGeometry(radius,sides);
+    const center=path.getPointAt(i/steps);
+    cap.attributes.position.setXYZ(0,center.x,center.y,center.z);
+    for(let j=0;j<=sides;j++)cap.attributes.position.copyAt(j+1,pos,i*(sides+1)+(i?sides-j:j));
+    cap.computeVertexNormals();parts.push(cap);
   }
   const geo=mergeGeometries(parts);
-  geo.computeVertexNormals();
   return geo.center().scale(.86,.86,.86);
 }
 
@@ -72,11 +83,13 @@ function graphite(){
       void main(){
         vec3 normal=normalize(n);
         float diffuse=dot(normal,normalize(vec3(-.5,.8,.55)));
-        float grey=.39+.27*diffuse+.07*max(0.,normal.z);
-        float speck=grit(local*38.)+.54*grit(local*76.);
-        grey+=.245*speck+.085*(grain(floor(local*151.))-.5);
-        grey=mix(grey,.86,smoothstep(2.,11.,distanceZ));
-        gl_FragColor=vec4(vec3(grey),opacity);
+        float softbox=pow(max(0.,dot(normal,normalize(vec3(-.32,.45,1.)))),9.);
+        float grey=.325+.192*diffuse+.06*normal.z+.26*softbox;
+        grey+=.11*pow(1.-abs(normal.z),3.);
+        float speck=grit(local*69.)+.68*grit(local*135.);
+        grey+=.22*speck+.095*(grain(floor(local*151.))-.5);
+        grey=mix(grey,.63,smoothstep(3.,13.,distanceZ));
+        gl_FragColor=vec4(vec3(grey)*vec3(1.,.991,.975),opacity);
       }`
   });
 }
