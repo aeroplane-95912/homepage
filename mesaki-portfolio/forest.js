@@ -1,4 +1,5 @@
-import {createVeil} from './paper-reveal.js';
+import {createVeil} from './paper-reveal.js?v=57';
+import {createMistPath} from './mist-path.js';
 import {createSpiralText} from './spiral-text.js';
 import {createVortex} from './vortex.js?v=53';
 import {createInk,liquids} from './liquid.js';
@@ -65,6 +66,8 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
   for(const k of ['dt','clock','radius','front','density','light','drive','restore','elapsed'])uniform(k,0);
   uniform('paper',paper);
   uniform('halo',1);
+  uniform('mist',0);
+  let mistPath;
   const veil=createVeil(u,vertex);
   uniform('pattern',null);uniform('useTrail',0);
   uniform('photo',photo);uniform('photoAspect',photo.image.width/photo.image.height);
@@ -147,7 +150,7 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
 
   let w=0,h=0,queue=[],idleSeconds=Infinity;
   let targetPoint=null,tip=null;
-  function reset(){targetPoint=tip=null;queue=[];idleSeconds=Infinity;
+  function reset(){mistPath?.reset();targetPoint=tip=null;queue=[];idleSeconds=Infinity;
     for(const p of [velocity,displacement,pressure,trail])for(const target of [p.read,p.write]){
       renderer.setRenderTarget(target);renderer.clear();
     }renderer.setRenderTarget(null);}
@@ -184,11 +187,15 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
   hero.addEventListener('pointermove',follow);
   hero.addEventListener('pointerdown',follow);
   hero.addEventListener('pointerleave',()=>{targetPoint=tip=null;customTrail?.leave();ink?.leave();});
-  function chase(dt){
+  function chase(dt,t,mist){
     if(!targetPoint)return;
     const from=tip.clone();
     tip.lerp(targetPoint,1.-Math.exp(-dt*1000/Math.max(1,interaction.lag)));
     if(tip.distanceToSquared(targetPoint)<.000002){tip.copy(targetPoint);targetPoint=null;}
+    if(mist){
+      mistPath??=createMistPath(renderer);
+      mistPath.add(from,tip.clone(),t,dt);
+    }
     const delta=tip.clone().sub(from).multiply(u.metric.value);
     const speed=delta.length()/Math.max(.008,dt);
     queue.push([from,tip.clone(),delta.multiplyScalar(c.strength*(.45+Math.min(1.7,speed)))]);
@@ -211,11 +218,13 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
   }
   function draw(t,delta,world,worldCamera,still=false,sculpture,sculptureCamera,changed,hatScene){
     if(w!==hero.clientWidth||h!==hero.clientHeight)resize();
+    const mist=interaction.mist && interaction.vortex && !interaction.full && !interaction.trail;
+    const lifetime=mist ? interaction.mistTime : interaction.recovery;
     if(Number.isFinite(idleSeconds)&&!still&&delta>0){
-      chase(Math.min(delta,.065));
-      step(Math.min(delta,.065),delta);
+      chase(Math.min(delta,.065),t,mist);
+      if(!mist || idleSeconds<interaction.recovery)step(Math.min(delta,.065),delta);
       idleSeconds+=delta;
-      if(!targetPoint && idleSeconds>=interaction.recovery)reset();
+      if(!targetPoint && idleSeconds>=lifetime)reset();
     }
     if(u.useTrail.value){
       const surface=customTexture.image;
@@ -243,6 +252,10 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
         const warp=fluid==='F01' ? .46 : 0;
         if(interaction.full || Number.isFinite(idleSeconds)){
           pass(vortex.update(interaction.vortex,t,w,h,u.offset.value,warp),composite);
+        }
+        u.mist.value=mist?1:0;
+        if(mist && mistPath){
+          u.trailMap.value=mistPath.draw(w,h,t,interaction.radius/100,lifetime)||trail.read.texture;
         }
         if(!interaction.full)pass(veil,composite);
         if(u.useTrail.value)pass(stampOverlay,composite);

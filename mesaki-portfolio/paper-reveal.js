@@ -10,7 +10,7 @@ export function createVeil(uniforms,vertexShader){
       uniform sampler2D trailMap;
       uniform vec2 metric;
       uniform vec3 paper;
-      uniform float clock,radius,halo;
+      uniform float clock,radius,halo,mist;
       float hash(vec2 p){
         vec3 q=fract(p.xyx*.1031);
         q+=dot(q,q.yzx+33.33);
@@ -26,7 +26,26 @@ export function createVeil(uniforms,vertexShader){
         vec3 surface=paper+.014*(grain-.5);
         vec2 p=uvp*metric/max(.015,radius);
         vec2 drift=vec2(clock*.53,-clock*.37);
-        float age=texture2D(trailMap,uvp).r;
+        vec2 trail=texture2D(trailMap,uvp).rg;
+        if(mist>.5){
+          float a=trail.g;
+          float d=1.-trail.r;
+          float bloom=smoothstep(.03,.81,a);
+          float fuzz=noise(p*4.+drift)-.5;
+          float fleck=noise(p*15.-drift)-.5;
+          d+=bloom*(.29*fuzz+.15*fleck+.10*(grain-.5));
+          float width=.027+.53*pow(a,.74);
+          float sigma=.023+.12*a+.19*bloom;
+          float rim=exp(-pow(abs(d-width)/sigma,2.));
+          float wash=1.-smoothstep(0.,width+sigma,d);
+          float ink=mix(.36,.12,bloom)*wash+rim*(.56+.13*halo);
+          ink*=1.-smoothstep(.28,1.,a);
+          ink*=smoothstep(.02,.20,trail.r);
+          ink*=1.+a*(.85*(grain-.5)+.52*fleck);
+          gl_FragColor=vec4(surface,1.-clamp(ink,0.,1.));
+          return;
+        }
+        float age=trail.r;
         if(age<.001){gl_FragColor=vec4(surface,1.);return;}
         float rough=.15*(noise(p*2.8+drift)-.5)+.072*(noise(7.*p-drift)-.5)
                    +.041*(noise(17.*p+drift)-.5)+.019*(grain-.5);

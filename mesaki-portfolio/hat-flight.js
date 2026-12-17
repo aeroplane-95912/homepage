@@ -4,7 +4,7 @@ import {liquids} from './liquid.js';
 import {motions as originalTrails} from './trail-motion.js';
 import {extrudedGlyph} from './ribbon-type.js?v=41';
 import {lights,fluids} from './studio-options.js?v=53';
-import {createForest} from './forest.js?v=53';
+import {createForest} from './forest.js?v=57';
 import {forestSettings} from './forest-settings.js?v=53';
 import {createGallery} from './gallery.js?v=29';
 import * as T from 'three';
@@ -39,11 +39,13 @@ export async function createFlight(hero,settings,preview) {
     ['radius','カーソルの半径',1,40,9,'%'],
     ['lag','追従の遅れ',0,300,23,'ms'],
     ['halo','縁の光',0,250,250,'%'],
+    ['mistTime','滲みの残る時間',.2,3,1.5,'秒',.1],
     ['recovery','白に戻る時間',.1,12,.3,'秒',.1]
   ];
   const params=new URLSearchParams(location.search);
   const type={trail:trails.find(([id])=>id===params.get('trail'))?.[0] || ''};
   type.typeColor=/^[a-f0-9]{6}$/i.test(params.get('typeColor'))?params.get('typeColor'):typeColor;
+  type.mist=params.get('brush')==='mist';
   type.full=params.get('reveal')==='full';
   type.vortex=params.get('vortex')==='paper'?null:readVortex(params);
   hero.classList.toggle('has-vortex',Boolean(type.vortex && type.full));
@@ -242,7 +244,7 @@ export async function createFlight(hero,settings,preview) {
       input.name=id;
       label.append(caption,input);
       const group=typeControls.some(([key])=>key===id)?textPanel:
-        ['paper','radius','recovery','lag','halo'].includes(id)?bgPanel:panel;
+        ['paper','radius','recovery','lag','halo','mistTime'].includes(id)?bgPanel:panel;
       group.append(label);
     }
     const trailLabel=document.createElement('label');
@@ -252,6 +254,7 @@ export async function createFlight(hero,settings,preview) {
     trailSelect.value=type.trail;
     trailSelect.onchange=()=>{
       forest.changeMotion(trailSelect.value);
+      reflectPreset();
       const url=new URL(location.href);
       if(type.trail)url.searchParams.set('trail',type.trail);
       else url.searchParams.delete('trail');
@@ -294,6 +297,20 @@ export async function createFlight(hero,settings,preview) {
       reflectPreset();
       if(active)render();
     };
+    const brushLabel=document.createElement('label'),brush=document.createElement('select');
+    brushLabel.append('カーソルの輪郭',brush);
+    brush.add(new Option('A　現行の光る縁','edge'));
+    brush.add(new Option('B　細い先端と滲み','mist'));
+    brush.value=type.mist?'mist':'edge';
+    brush.onchange=()=>{
+      type.mist=brush.value==='mist';
+      const url=new URL(location.href);
+      url.searchParams.set('brush',brush.value);
+      history.replaceState(null,'',url);
+      forest.reset();
+      reflectPreset();
+      if(active)render();
+    };
     const editor=document.createElement('a');
     editor.textContent='背景一覧・お気に入り ↗';
     const adjust=document.createElement('a');
@@ -302,6 +319,10 @@ export async function createFlight(hero,settings,preview) {
     editor.target=adjust.target='_blank';
     function reflectPreset(){
       hero.classList.toggle('has-vortex',Boolean(type.vortex && type.full));
+      brushLabel.hidden=!type.vortex||type.full||!!type.trail;
+      const useMist=type.mist&&!brushLabel.hidden;
+      bgPanel.querySelector('[name=mistTime]').parentElement.hidden=!useMist;
+      bgPanel.querySelector('[name=recovery]').parentElement.hidden=useMist;
       modeLabel.hidden=!type.vortex;
       adjust.hidden=!type.vortex;
       if(type.vortex)adjust.href=writeVortex(new URL('vortex.html',location.href),type.vortex);
@@ -315,7 +336,7 @@ export async function createFlight(hero,settings,preview) {
       reflectPreset();
       if(active)render();
     };
-    bgPanel.prepend(presetLabel,modeLabel);
+    bgPanel.prepend(brushLabel,presetLabel,modeLabel);
     bgPanel.append(editor,adjust);
     panel.prepend(toolbar,bgPanel,textPanel);
     reflectPreset();
