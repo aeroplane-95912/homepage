@@ -1,4 +1,4 @@
-import {createKanjiFX} from './kanji-fx.js?v=64';
+import {createKanjiFX} from './kanji-fx.js?v=65';
 import {createVeil} from './paper-reveal.js?v=61';
 import {createMistPath} from './mist-path.js';
 import {createSpiralText} from './spiral-text.js?v=60';
