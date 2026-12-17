@@ -1,36 +1,44 @@
 import * as T from 'three';
 import {mergeGeometries} from './vendor/three/utils/BufferGeometryUtils.js';
 
-// Single wire per glyph. Where the pen must return, fold the wire in depth.
+// One uninterrupted centreline for each letter, with depth at crossings.
 const strokes={
-  M:[[-.4,-.5],[-.4,.4],[-.38,.5],[-.31,.41],[0,-.1],[.31,.41],[.38,.5],[.4,.4],[.4,-.5]],
-  E:[[.34,.5],[-.25,.5],[-.32,.44],[-.32,.08],[-.25,.02],[.18,.02],[.27,0,-.06],[.18,-.02,-.12],[-.25,-.02,-.12],[-.32,-.08,-.1],[-.32,-.44],[-.25,-.5],[.34,-.5]],
-  S:[[.29,.37],[.12,.49],[-.14,.48],[-.31,.32],[-.27,.14],[-.06,.035],[.21,-.06],[.32,-.22],[.27,-.4],[.06,-.5],[-.17,-.47],[-.33,-.35]],
-  A:[[-.39,-.5],[-.06,.43],[0,.5],[.06,.43],[.37,-.43],[.39,-.5,-.065],[.35,-.43,-.13],[.24,-.17,-.13],[.16,-.12,-.11],[-.22,-.12]],
-  K:[[-.31,.5],[-.31,-.4],[-.31,-.5,-.065],[-.31,-.4,-.13],[-.31,-.12,-.13],[-.24,-.04,-.12],[.24,.43,-.12],[.32,.5,-.06],[.24,.43],[.01,.16],[-.045,.07],[.34,-.5]],
-  I:[[0,-.5],[0,.5]],
-  O:Array.from({length:32},(_,i)=>[.39*Math.cos(i*Math.PI/16),.5*Math.sin(i*Math.PI/16)]),
-  U:[[-.35,.5],[-.35,-.15],[-.3,-.35],[-.16,-.47],[0,-.5],[.16,-.47],[.3,-.35],[.35,-.15],[.35,.5]]
+  M:[[-.49,-.46,.04],[-.48,.18,-.04],[-.37,.49,-.10],[-.21,.38,-.09],[0,-.14,.09],[.21,.38,.08],[.37,.49,.03],[.48,.18,-.05],[.49,-.46,-.09]],
+  E:[[.34,.35,-.05],[.12,.50,-.09],[-.21,.44,-.13],[-.34,.22,-.12],[-.17,.02,-.11],[.17,-.075,0],[.29,.03,.07],[.14,.12,.13],[-.17,.02,.14],[-.36,-.20,.08],[-.22,-.44,0],[.12,-.49,-.04],[.36,-.33,.02]],
+  S:[[.31,.34,.05],[.09,.50,.02],[-.22,.44,-.05],[-.33,.22,-.11],[-.14,.055,-.08],[.16,-.04,.05],[.34,-.23,.12],[.19,-.46,.09],[-.12,-.49,0],[-.35,-.31,-.07]],
+  A:[[-.43,-.41,.01],[-.31,.01,-.10],[-.13,.41,-.08],[0,.50,0],[.14,.40,.06],[.35,-.05,.12],[.42,-.43,.05],[.21,-.47,-.045],[-.17,-.19,-.15],[-.14,-.085,-.13],[.15,-.08,.01],[.18,-.19,.10],[-.23,-.49,.16]],
+  K:[[-.36,.48,-.03],[-.38,-.24,-.085],[-.31,-.48,.005],[-.22,-.29,.11],[-.14,.015,.14],[.22,.46,.10],[.36,.46,-.02],[.24,.25,-.13],[-.095,.015,-.14],[.08,-.19,-.08],[.36,-.47,.075]],
+  I:[[-.10,.38,-.06],[.01,.50,0],[.12,.36,.08],[.09,-.34,.08],[-.02,-.50,.01],[-.13,-.35,-.08]],
+  O:Array.from({length:24},(_,i)=>[.39*Math.cos(i*Math.PI/12),.50*Math.sin(i*Math.PI/12),.095*Math.sin(i*Math.PI/6)]),
+  U:[[-.37,.46,-.07],[-.38,-.08,-.04],[-.31,-.36,.035],[-.065,-.50,.10],[.20,-.43,.11],[.36,-.15,.055],[.38,.46,-.04]]
 };
 
 function sculpt(letter){
-  const points=strokes[letter].map(([x,y,z=0])=>new T.Vector3(x,y,z));
-  const closed=letter==='O',radius=.051;
-  const path=new T.CatmullRomCurve3(points,closed,'catmullrom',.21);
-  const parts=[new T.TubeGeometry(path,160,radius,12,closed)];
+  const points=strokes[letter].map(p=>new T.Vector3(...p));
+  const closed='AIO'.includes(letter);
+  const path=new T.CatmullRomCurve3(points,closed,'centripetal');
+  const radius=.084,steps=176,sides=20;
+  const tube=new T.TubeGeometry(path,steps,radius,sides,closed);
+  const pos=tube.attributes.position;
+  // Round the four edges of the section and twist it along the stroke.
+  for(let i=0;i<=steps;i++){
+    const u=i/steps,center=path.getPointAt(u);
+    const twist=.52*Math.sin(u*2*Math.PI);
+    for(let j=0;j<=sides;j++){
+      const a=j/sides*2*Math.PI;
+      const r=radius/Math.pow(Math.cos(a-twist)**4+Math.sin(a-twist)**4,.25);
+      const point=center.clone().addScaledVector(tube.normals[i],-r*Math.cos(a))
+        .addScaledVector(tube.binormals[i],r*Math.sin(a));
+      pos.setXYZ(i*(sides+1)+j,point.x,point.y,point.z);
+    }
+  }
+  const parts=[tube];
   if(!closed)for(const p of [points[0],points.at(-1)]){
-    parts.push(new T.SphereGeometry(radius,12,10).translate(p.x,p.y,p.z));
+    parts.push(new T.SphereGeometry(radius,20,12).translate(p.x,p.y,p.z));
   }
   const geo=mergeGeometries(parts);
-  const pos=geo.attributes.position;
-  for(let i=0;i<pos.count;i++){
-    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i);
-    const turn=.48*y+.095*Math.sin(5.*y);
-    pos.setXYZ(i,x*Math.cos(turn)-z*Math.sin(turn),y,
-      x*Math.sin(turn)+z*Math.cos(turn)+.055*Math.sin(y*5));
-  }
   geo.computeVertexNormals();
-  return geo.center().scale(.91,.91,.91);
+  return geo.center().scale(.86,.86,.86);
 }
 
 function graphite(){
@@ -55,12 +63,18 @@ function graphite(){
         p+=dot(p,p.yzx+33.33);
         return fract((p.x+p.y)*p.z);
       }
+      float grit(vec3 p){
+        vec3 v=floor(p), f=smoothstep(vec3(.12),vec3(.88),fract(p));
+        vec3 x=vec3(1,0,0),y=x.zxy,z=x.yzx;
+        return mix(mix(mix(grain(v),grain(v+x),f.x),mix(grain(v+y),grain(v+y+x),f.x),f.y),
+                   mix(mix(grain(v+z),grain(v+z+x),f.x),mix(grain(v+z+y),grain(v+z+y+x),f.x),f.y),f.z)-.5;
+      }
       void main(){
         vec3 normal=normalize(n);
         float diffuse=dot(normal,normalize(vec3(-.5,.8,.55)));
         float grey=.39+.27*diffuse+.07*max(0.,normal.z);
-        float speck=grain(floor(local*105.))-.5;
-        grey+=.21*speck+.085*(grain(vec3(gl_FragCoord.xy,1.))-.5);
+        float speck=grit(local*38.)+.54*grit(local*76.);
+        grey+=.245*speck+.085*(grain(floor(local*151.))-.5);
         grey=mix(grey,.86,smoothstep(2.,11.,distanceZ));
         gl_FragColor=vec4(vec3(grey),opacity);
       }`
