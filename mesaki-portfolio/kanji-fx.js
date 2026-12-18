@@ -1,4 +1,5 @@
-import {createCut,firstCut,lastCut,shapes,palettes,cutId,cutParts,responses} from './kanji-cut.js?v=65';
+import {sugars} from './sugar.js?v=66';
+import {createCut,firstCut,lastCut,shapes,palettes,cutId,cutParts,responses} from './kanji-cut.js?v=66';
 import * as T from 'three';
 
 const textures='発光ピクセル 水玉 印刷網点 縦の雨 稲妻 大理石 蜂の巣 砂鉄 光ファイバー 黒い格子'.split(' ');
@@ -68,7 +69,10 @@ export function createKanjiFX(hero){
   const cut=createCut();
   let current=0,auto=false,last=-Infinity;
   const motionCode=i=>'D'+String(i).padStart(2,'0');
-  let response=Math.max(0,responses.findIndex((_,i)=>motionCode(i)===url.searchParams.get('wake')));
+  const sugarCode=i=>'G'+String(i).padStart(2,'0');
+  let sugar=Math.max(0,sugars.findIndex((_,i)=>sugarCode(i)===url.searchParams.get('sugar')));
+  const wakeParam=url.searchParams.get('wake')??(Number.isNaN(id)?'D05':'D00');
+  let response=Math.max(0,responses.findIndex((_,i)=>motionCode(i)===wakeParam));
   cut.setResponse(response);
   const history=Array.from({length:10},()=>new T.Vector4(0,0,1,0));
   const uniforms={kTrail:{value:history},kSize:{value:new T.Vector2()},kClock:{value:0},
@@ -84,13 +88,13 @@ export function createKanjiFX(hero){
     cut.reset();path.length=0;
     current=n;
     uniforms.kMode.value=n-1;
-    if(n>=firstCut){cut.select(n);uniforms.kMode.value=-1;return;}
+    if(n>=firstCut){cut.select(n,sugar);uniforms.kMode.value=-1;return;}
     if(!n)return;
     const m=Math.floor((n-1)/10),k=(n-1)%10;
     uniforms.kGrain.value=[15,6,10,21,8,4,12,25,5,9][(m+3*k)%10];
     uniforms.kColor.value.set('#'+inks[(m*3+k)%10]).convertLinearToSRGB();
   }
-  choose(Number.isInteger(id)&&id>=0&&id<=lastCut?id:firstCut);
+  choose(Number.isInteger(id)&&id>=0&&id<=lastCut?id:292);
   if(url.searchParams.get('edit')==='fx'){
     const panel=document.createElement('div');
     panel.className='studio-controls fx-panel';
@@ -123,6 +127,19 @@ export function createKanjiFX(hero){
     const row=document.createElement('div');
     row.className='fx-response';row.append(wake,label);
     panel.append(row);
+    const recipes=document.createElement('div');
+    recipes.className='fx-recipes';
+    recipes.innerHTML='<button aria-label="前の角砂糖">‹</button><select aria-label="角砂糖の派生案"></select><button aria-label="次の角砂糖">›</button>';
+    const recipe=recipes.querySelector('select');
+    sugars.forEach(([name],i)=>recipe.add(new Option(sugarCode(i)+' '+name,i)));
+    function setSugar(i){
+      sugar=i;
+      change(cutId(3,sugars[i][1]));
+    }
+    recipe.onchange=()=>setSugar(Number(recipe.value));
+    recipes.firstChild.onclick=()=>setSugar((sugar+sugars.length-1)%sugars.length);
+    recipes.lastChild.onclick=()=>setSugar((sugar+1)%sugars.length);
+    panel.append(recipes);
     const chips=palettes.map(([name,outer,inner],i)=>{
       const button=document.createElement('button');
       button.title=name;button.ariaLabel=name;
@@ -134,6 +151,8 @@ export function createKanjiFX(hero){
     panel.append(swatches);
     function colorIndex(){return cutParts(current).color;}
     function reflect(){
+      recipes.hidden=current<firstCut||cutParts(current).shape!==3;
+      recipe.value=sugar;
       row.hidden=swatches.hidden=current<firstCut;
       if(swatches.hidden){menu.value=current;return;}
       menu.value='shape'+cutParts(current).shape;
@@ -145,6 +164,8 @@ export function createKanjiFX(hero){
       const link=new URL(location.href);
       link.searchParams.set('fx',code(current));
       link.searchParams.set('wake',motionCode(response));
+      if(sugar&&!recipes.hidden)link.searchParams.set('sugar',sugarCode(sugar));
+      else link.searchParams.delete('sugar');
       if(auto)link.searchParams.set('demo','1');else link.searchParams.delete('demo');
       window.history.replaceState(null,'',link);
     }
@@ -176,9 +197,17 @@ export function createKanjiFX(hero){
       '#include <colorspace_fragment>\ngl_FragColor.rgb=kanjiLight(gl_FragColor.rgb);');
   },update(t,w,h,flow,demoFollow){
     if(auto){
-      const point=new T.Vector2(.5+Math.min(.15,.106*h/w)*Math.sin(6*t),.5+Math.min(.36,.39*w/h)*Math.sin(t*1.9));
-      move(point);
-      if(current>=firstCut)demoFollow(point);
+      // Pause between short passes so the closing pixels are visible.
+      const cycle=t%2.4;
+      const sweep=current>=firstCut&&cutParts(current).shape===3;
+      if(!sweep||cycle<1.56){
+        const u=cycle;
+        const point=sweep
+          ?new T.Vector2(.5+Math.min(.15,.086*h/w)*Math.sin(7*u),.5+Math.min(.36,.39*w/h)*Math.sin(u*2.9-1.28))
+          :new T.Vector2(.5+Math.min(.15,.106*h/w)*Math.sin(6*t),.5+Math.min(.36,.39*w/h)*Math.sin(t*1.9));
+        move(point);
+        if(current>=firstCut)demoFollow(point);
+      }else cut.leave();
     }
     uniforms.kClock.value=t;uniforms.kSize.value.set(w,h);
     const now=performance.now();

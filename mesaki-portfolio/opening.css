@@ -119,3 +119,11 @@ body:has(#loader:not([hidden])) .site-header{visibility:hidden}
   .hero.is-complete .studio-controls.fx-panel{gap:6px;max-height:37dvh}
   .fx-panel .fx-response select{max-width:52vw}
 }
+.fx-panel .fx-recipes{display:flex;width:100%;align-items:center;gap:6px}
+.fx-recipes button,.fx-recipes select{border:1px solid #829086;color:white;padding:5px 9px}
+.fx-recipes select{flex:1;max-width:none;min-width:0;background:#354b3c}
+.fx-recipes button{font:18px/1 sans-serif;min-width:30px}
+.fx-panel .fx-colors button{max-width:26px}
+@media(max-width:470px){
+  .fx-panel .fx-colors{grid-template-columns:repeat(9,1fr);gap:6px}
+}

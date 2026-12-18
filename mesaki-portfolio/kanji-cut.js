@@ -1,7 +1,8 @@
+import {sugars,sugarShader} from './sugar.js?v=66';
 import * as T from 'three';
 
 // Distances are fractions of the short edge. Speed is measured per second.
-const count=12, fullSpeed=.78;
+const count=26, fullSpeed=.78;
 export const shapes=[
   // Name, lifetime in ms, pixel pitch, width multiplier
   ['液体ピクセル',320,.0056,1],['水滴レンズ',400,.003,1.13],
@@ -24,7 +25,13 @@ export const palettes=[
   ['菖蒲','331456','995aff'],['薄紫','70639e','f5deff'],
   ['青紫','2602aa','ab94ff'],['赤紫','570663','ff78db'],
   ['紫と若葉','7615cd','baff44'],['緑と藤','00683a','e395ff'],
-  ['夜光','2b0552','36ff6c'],['孔雀','00cc83','782aff']
+  ['夜光','2b0552','36ff6c'],['孔雀','00cc83','782aff'],
+  ['紅と桃','fa2643','ff49cd'],['藍と翡翠','3213a0','36ffc5'],
+  ['菫と青磁','973dca','85fbc9'],['緑と紫電','05ae67','b168ff'],
+  ['深緑と青氷','006a59','74eaff'],['茄子と黄緑','51208b','bdf762'],
+  ['紺と藤','211e69','dbabff'],['青竹と薄紅','149977','ffadcc'],
+  ['葡萄とミント','9506d2','29ffc9'],['松葉と紫','458814','875cff'],
+  ['菖蒲とレモン','8e29df','ecff72'],['黒緑と真珠','00563b','d8fff1']
 ];
 export const firstCut=101,lastCut=firstCut+shapes.length*palettes.length-1;
 // IDs are grouped in banks of twelve colors to keep K101–K244 stable.
@@ -54,6 +61,7 @@ float hash(vec2 p){
   vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);
   return fract((q.x+q.y)*q.z);
 }
+${sugarShader}
 // x follows the stroke. y is the signed distance across it. The damped
 // response continues after the shorter cut mask has closed.
 vec2 liquid(vec2 r,vec2 axis,vec2 flowUV,float seconds,float power){
@@ -98,6 +106,7 @@ vec2 liquid(vec2 r,vec2 axis,vec2 flowUV,float seconds,float power){
 }
 void main(){
   vec2 p=uvp*metric,uvRead=uvp;
+  vec4 ember=vec4(0.);
   float fleck=0.;
   float white=0.,inner=0.,outer=0.;
   if(all(greaterThanEqual(p,area.xy))&&all(lessThanEqual(p,area.zw))){
@@ -218,7 +227,9 @@ void main(){
         // Let the lip follow the pull without moving the hole off the cursor.
         rim-=dot(normal,tug)*.16*close;
       }
-      if(rim<0. && close>.03){
+      if(sugar>0.){
+        sugarCut(p,q,drag,age,(.012+.022*energy)*widthScale,fade,bend,rim,chips,ember);
+      }else if(rim<0. && close>.03){
         if(styleId!=3. && styleId!=11.)discard;
         // Smaller, separated pieces of the stroke survive inside the cut.
         bool cube=styleId==3.;
@@ -245,9 +256,12 @@ void main(){
   vec4 ink=texture2D(glyphs,uvRead);
   if(ink.a<.005)discard;
   vec3 rgb=ink.rgb/ink.a;
-  vec3 tint=mix(outerTint,innerTint,clamp(inner*1.34,0.,1.));
-  rgb=mix(rgb,tint,clamp(outer*1.32,0.,1.))+vec3(white*.52);
-  if(fleck>0.)rgb=mix(outerTint,innerTint,fleck)+.13*white;
+  if(sugar>0.)rgb=sugarLight(rgb,ember);
+  else{
+    vec3 tint=mix(outerTint,innerTint,clamp(inner*1.34,0.,1.));
+    rgb=mix(rgb,tint,clamp(outer*1.32,0.,1.))+vec3(white*.52);
+    if(fleck>0.)rgb=mix(outerTint,innerTint,fleck)+.13*white;
+  }
   gl_FragColor=vec4(rgb,ink.a);
   #if __VERSION__ >= 300
     gl_FragDepth=texture2D(depthMap,uvRead).r;
@@ -261,7 +275,7 @@ export function createCut(){
   const stamps=Array.from({length:count},()=>new T.Vector2(1,0));
   const area=new T.Vector4(),metric=new T.Vector2();
   let lifetime,pitch;
-  const uniforms={response:{value:0},lifeSeconds:{value:0},motionAxis:{value:new T.Vector2(1,0)},
+  const uniforms={sugar:{value:0},response:{value:0},lifeSeconds:{value:0},motionAxis:{value:new T.Vector2(1,0)},
     styleId:{value:0},widthScale:{value:1},
     outerTint:{value:new T.Color()},innerTint:{value:new T.Color()},
     glyphs:{value:layer.texture},depthMap:{value:layer.depthTexture},
@@ -272,11 +286,13 @@ export function createCut(){
   const strokes=[];
   function leave(){previous=null;speed=0;}
   function reset(){leave();strokes.length=0;}
-  function select(id){
+  function select(id,sugar=0){
     const {shape:style,color}=cutParts(id);
     const [,outer,inner]=palettes[color];
     uniforms.styleId.value=style;
-    [,lifetime,pitch,uniforms.widthScale.value]=shapes[style];
+    uniforms.sugar.value=style===3?sugar:0;
+    const preset=uniforms.sugar.value?sugars[sugar]:shapes[style];
+    [lifetime,pitch,uniforms.widthScale.value]=preset.slice(-3);
     uniforms.lifeSeconds.value=lifetime/1000;
     uniforms.outerTint.value.set('#'+outer).convertLinearToSRGB();
     uniforms.innerTint.value.set('#'+inner).convertLinearToSRGB();
@@ -296,10 +312,10 @@ export function createCut(){
     // Any real motion opens the stroke. Speed controls its diameter.
     const power=.74+.26*T.MathUtils.smoothstep(speed,0,fullSpeed);
     const head=strokes[0];
-    if(head&&now-head.start.now<16&&start===head.end){
+    if(head&&now-head.start.now<(uniforms.sugar.value?26:16)&&start===head.end){
       head.end=end;head.power=Math.max(head.power,power);
     }else strokes.unshift({start:resumed?end:start,end,power});
-    if(strokes.length>count)strokes.pop();
+    if(strokes.length>(uniforms.sugar.value?count:12))strokes.pop();
   }
   function prepare(now,w,h,flow){
     const short=Math.min(w,h);
