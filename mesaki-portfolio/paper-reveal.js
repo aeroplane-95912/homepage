@@ -23,7 +23,8 @@ export function createVeil(uniforms,vertexShader){
       }
       void main(){
         float grain=hash(gl_FragCoord.xy);
-        vec3 surface=paper+.014*(grain-.5);
+        vec2 v=2.*uvp-1.;
+        vec3 surface=paper*(1.-.125*pow(.5*dot(v,v),1.2))+.014*(grain-.5);
         vec2 p=uvp*metric/max(.015,radius);
         vec2 drift=vec2(clock*.53,-clock*.37);
         vec2 trail=texture2D(trailMap,uvp).rg;

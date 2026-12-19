@@ -4,7 +4,7 @@ import {liquids} from './liquid.js';
 import {motions as originalTrails} from './trail-motion.js';
 import {extrudedGlyph} from './ribbon-type.js?v=41';
 import {lights,fluids} from './studio-options.js?v=53';
-import {createForest} from './forest.js?v=67';
+import {createForest} from './forest.js?v=68';
 import {forestSettings} from './forest-settings.js?v=53';
 import {createGallery} from './gallery.js?v=29';
 import * as T from 'three';

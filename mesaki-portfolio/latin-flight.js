@@ -116,9 +116,9 @@ export function createLatinFlight(){
     for(const {mesh,axis,offset,theta,turn,spin,speed,phase,size} of letters){
       const cycle=time/speed+phase;
       const u=cycle%1;
-      const depth=.64+2.6*u+10*u*u;
-      const a=theta+2.4*Math.floor(cycle)+turn*u+.14*Math.sin(u*6+theta);
-      const r=.57+.52*u+.12*Math.sin(theta*3+u*5);
+      const depth=.68+1.6*u+6*u*u;
+      const a=theta+2.4*Math.floor(cycle)+turn*u*.20;
+      const r=(.61+.08*Math.sin(theta*3))*(1-u*u*u);
       mesh.position.set(aspect*r*Math.cos(a),r*Math.sin(a),-depth);
       mesh.scale.setScalar(size*short);
       mesh.quaternion.setFromAxisAngle(axis,u*spin).multiply(offset);

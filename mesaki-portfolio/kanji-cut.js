@@ -48,6 +48,51 @@ const wakeMs=720;
 const vertexShader=`
 varying vec2 uvp;
 void main(){uvp=uv;gl_Position=vec4(position.xy,0.,1.);}`;
+// Screen-space fragments continue past the cut, over every 3D layer.
+const afterglow=`
+varying vec2 uvp;
+uniform sampler2D glyphs;
+uniform vec2 metric,stamps[${count}];
+uniform vec4 area,segments[${count}];
+uniform vec3 outerTint,innerTint;
+uniform float pixel;
+float randCell(vec2 p){
+  vec3 q=fract(p.xyx*.1031);q+=dot(q,q.yzx+33.33);
+  return fract((q.x+q.y)*q.z);
+}
+void main(){
+  vec2 p=uvp*metric;
+  if(any(lessThan(p,area.xy))||any(greaterThan(p,area.zw)))discard;
+  float stepSize=pixel*.79;
+  vec2 cell=floor(p/stepSize),c=(cell+.5)*stepSize;
+  float seed=randCell(cell),age=1.,best=1.,contact=0.;
+  for(int i=0;i<${count};i++){
+    if(stamps[i].y<=0.)break;
+    vec2 a=segments[i].xy,d=segments[i].zw-a;
+    float t=clamp(dot(c-a,d)/max(dot(d,d),1e-8),0.,1.);
+    vec2 q=a+t*d;
+    float dist=length(c-q);
+    if(dist>.17)continue;
+    float score=dist+.024*stamps[i].x;
+    if(score<best){best=score;age=stamps[i].x+.045*(1.-t);}
+    // Probe along the stroke so fast sweeps crossing narrow strokes still register.
+    vec2 back=d/max(length(d),1e-5);
+    for(int k=0;k<4;k++){
+      vec2 hit=q-back*min(.033*float(k),length(q-a));
+      float weight=1.-smoothstep(.055,.17,length(hit-c));
+      contact=max(contact,texture2D(glyphs,hit/metric).a*weight);
+      if(all(equal(hit,a)))break;
+    }
+  }
+  if(contact<.01||age>=1.)discard;
+  float life=1.-smoothstep(.12,1.,age);
+  float r=max(0.,best-.024*age)/(.016+.027*life);
+  float glow=exp(-2.8*r*r);
+  float crystal=step(seed,glow*.58*life)*(.55+.45*randCell(cell+9.));
+  vec3 tint=mix(outerTint,innerTint,glow*(1.-age)*.76);
+  gl_FragColor=vec4(mix(tint,vec3(1.),crystal*.38),contact*life*(.30*glow+.66*crystal));
+}`;
+
 const fragmentShader=`
 varying vec2 uvp;
 uniform sampler2D glyphs,depthMap,flow;
@@ -283,6 +328,8 @@ export function createCut(){
     flow:{value:null},metric:{value:metric},area:{value:area},pixel:{value:0},
     segments:{value:segments},stamps:{value:stamps}};
   const material=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,transparent:true});
+  const foreground=new T.ShaderMaterial({vertexShader,fragmentShader:afterglow,uniforms,
+    transparent:true,depthTest:false,depthWrite:false});
   let previous=null,speed=0;
   const strokes=[];
   function leave(){previous=null;speed=0;}
@@ -341,5 +388,5 @@ export function createCut(){
     return true;
   }
   function setResponse(index){uniforms.response.value=index;}
-  return {select,setResponse,move,reset,leave,prepare,layer,material};
+  return {select,setResponse,move,reset,leave,prepare,layer,material,foreground};
 }

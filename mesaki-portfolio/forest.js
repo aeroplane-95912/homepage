@@ -1,8 +1,8 @@
-import {createKanjiFX} from './kanji-fx.js?v=67';
-import {createVeil} from './paper-reveal.js?v=61';
+import {createKanjiFX} from './kanji-fx.js?v=68';
+import {createVeil} from './paper-reveal.js?v=68';
 import {createMistPath} from './mist-path.js';
 import {createSpiralText} from './spiral-text.js?v=60';
-import {createLatinFlight} from './latin-flight.js?v=62';
+import {createLatinFlight} from './latin-flight.js?v=68';
 import {createVortex} from './vortex.js?v=53';
 import {createInk,liquids} from './liquid.js';
 import {createTrail} from './trail-motion.js';
@@ -287,7 +287,8 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
     }
     renderer.clearDepth();renderer.render(world,worldCamera);
     if(worldCamera!==sculptureCamera)renderer.clearDepth();
-    if(fx.update(t,composite.width,composite.height,u.offset.value,followBackground)){
+    const cutting=fx.update(t,composite.width,composite.height,u.offset.value,followBackground);
+    if(cutting){
       // Leave the scene behind the lettering intact, including the live paper reveal.
       const alpha=renderer.getClearAlpha();
       renderer.setRenderTarget(fx.cut.layer);
@@ -297,7 +298,9 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
     }else renderer.render(sculpture,sculptureCamera);
     renderer.render(hatScene,sculptureCamera);
     u.frame.value=composite.texture;u.offset.value=displacement.read.texture;
-    pass(present,null);renderer.autoClear=true;
+    pass(present,null);
+    if(cutting&&fx.cut.foreground.uniforms.sugar.value===2)pass(fx.cut.foreground,null);
+    renderer.autoClear=true;
   }
   if(interaction.trail)changeMotion(interaction.trail);
   return {draw,reset,resetText:text.reset,changeMotion,switchFluid,bindKanji:m=>deform(m,warpKanji)};

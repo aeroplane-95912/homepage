@@ -1,5 +1,5 @@
 import {sugars} from './sugar.js?v=67';
-import {createCut,firstCut,lastCut,shapes,palettes,cutId,cutParts,responses} from './kanji-cut.js?v=67';
+import {createCut,firstCut,lastCut,shapes,palettes,cutId,cutParts,responses} from './kanji-cut.js?v=68';
 import * as T from 'three';
 
 const textures='発光ピクセル 水玉 印刷網点 縦の雨 稲妻 大理石 蜂の巣 砂鉄 光ファイバー 黒い格子'.split(' ');
