@@ -1,5 +1,5 @@
-import {sugars} from './sugar.js?v=66';
-import {createCut,firstCut,lastCut,shapes,palettes,cutId,cutParts,responses} from './kanji-cut.js?v=66';
+import {sugars} from './sugar.js?v=67';
+import {createCut,firstCut,lastCut,shapes,palettes,cutId,cutParts,responses} from './kanji-cut.js?v=67';
 import * as T from 'three';
 
 const textures='発光ピクセル 水玉 印刷網点 縦の雨 稲妻 大理石 蜂の巣 砂鉄 光ファイバー 黒い格子'.split(' ');
@@ -70,8 +70,10 @@ export function createKanjiFX(hero){
   let current=0,auto=false,last=-Infinity;
   const motionCode=i=>'D'+String(i).padStart(2,'0');
   const sugarCode=i=>'G'+String(i).padStart(2,'0');
-  let sugar=Math.max(0,sugars.findIndex((_,i)=>sugarCode(i)===url.searchParams.get('sugar')));
-  const wakeParam=url.searchParams.get('wake')??(Number.isNaN(id)?'D05':'D00');
+  // Keep saved URLs which specified an FX but no sugar variant on G00.
+  const sugarParam=url.searchParams.get('sugar')??(Number.isNaN(id)?'G02':'G00');
+  let sugar=Math.max(0,sugars.findIndex((_,i)=>sugarCode(i)===sugarParam));
+  const wakeParam=url.searchParams.get('wake')??'D00';
   let response=Math.max(0,responses.findIndex((_,i)=>motionCode(i)===wakeParam));
   cut.setResponse(response);
   const history=Array.from({length:10},()=>new T.Vector4(0,0,1,0));
@@ -94,7 +96,7 @@ export function createKanjiFX(hero){
     uniforms.kGrain.value=[15,6,10,21,8,4,12,25,5,9][(m+3*k)%10];
     uniforms.kColor.value.set('#'+inks[(m*3+k)%10]).convertLinearToSRGB();
   }
-  choose(Number.isInteger(id)&&id>=0&&id<=lastCut?id:292);
+  choose(Number.isInteger(id)&&id>=0&&id<=lastCut?id:287);
   if(url.searchParams.get('edit')==='fx'){
     const panel=document.createElement('div');
     panel.className='studio-controls fx-panel';

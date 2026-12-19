@@ -2,7 +2,7 @@
 export const sugars=[
   ['標準',23,340,.012,1.15],
   ['動画色・白から紅',24,405,.0068,1.02],
-  ['孔雀・白から青紫',23,405,.0068,1.02],
+  ['白から青紫・残光',18,560,.0068,1.02],
   ['粗い角砂糖',25,510,.019,1.25],
   ['菱形の結晶',26,470,.012,1.07],
   ['横にほどける煉瓦',27,380,.009,1.00],
@@ -18,6 +18,8 @@ export const sugars=[
 // Keep the leading cut, delayed lit cells and dim afterglow on distinct clocks.
 export const sugarShader=`
 uniform float sugar;
+// G02 retains the 405 ms cut clock. Only its cooling pixels last longer.
+float cutPhase(float age){return sugar==2.?age*lifeSeconds/.405:age;}
 vec2 sugarGrid(vec2 p,float age,vec2 drag){
   vec2 uv=p/pixel;
   if(sugar==4.)uv=vec2(uv.x+uv.y,uv.y-uv.x)*.707107;
@@ -39,7 +41,7 @@ void sugarCut(vec2 p,vec2 q,vec2 drag,float age,float radius,float fade,
   float seed=hash(cell+13.);
   float row=hash(vec2(cell.y,17.))-.5;
   float column=hash(vec2(cell.x,51.));
-  float phase=age;
+  float phase=cutPhase(age);
   float rounding=.0;
   float ragged=.56;
   vec2 pitch=vec2(pixel);
@@ -111,6 +113,17 @@ void sugarCut(vec2 p,vec2 q,vec2 drag,float age,float radius,float fade,
   float light=max(spark,second*scorch);
   float after=scorch*tail*(.46+.54*alive);
   float specks=alive*step(.64,seed)*scorch;
+  if(sugar==2.){
+    // Refill the opening first, then cool the illuminated cells individually.
+    float cooling=smoothstep(.16,.40,age);
+    float halo=1.-smoothstep(.27,.86,age);
+    float linger=hash(cell+71.);
+    float stop=.50+.49*linger;
+    float block=(1.-smoothstep(stop-.19,stop,age))*smoothstep(.32,.85,seed);
+    float heat=exp(-max(0.,edge-.47*radius)*83.);
+    after=max(after,.51*heat*cooling*halo);
+    specks=max(specks,heat*cooling*block);
+  }
   ember=vec4(light,after,specks,phase);
 }
 vec3 sugarLight(vec3 rgb,vec4 e){
@@ -121,6 +134,11 @@ vec3 sugarLight(vec3 rgb,vec4 e){
     vec3 hot=mix(hue,vec3(1.),smoothstep(.24,.84,core));
     vec3 halo=mix(outerTint,hue,.65*trail);
     vec3 under=rgb+halo*(1.4*trail+.62*spots);
+    if(sugar==2.){
+      vec3 cool=mix(innerTint,outerTint,smoothstep(.62,1.26,t));
+      vec3 remnant=rgb+cool*(1.18*trail+.78*spots);
+      under=mix(under,remnant,smoothstep(.40,.70,t));
+    }
     return mix(under,hot,clamp(core*1.35,0.,1.));
   }
   vec3 lit=mix(rgb,outerTint,clamp(trail*.83,0.,1.));

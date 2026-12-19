@@ -1,4 +1,4 @@
-import {sugars,sugarShader} from './sugar.js?v=66';
+import {sugars,sugarShader} from './sugar.js?v=67';
 import * as T from 'three';
 
 // Distances are fractions of the short edge. Speed is measured per second.
@@ -134,11 +134,12 @@ void main(){
         drag=ab/max(.008,length(ab));
       }
     }
-    float fade=(1.-smoothstep(.07,1.,age))*energy;
-    float close=1.-smoothstep(.12,.7,age);
+    float cutAge=cutPhase(age);
+    float fade=(1.-smoothstep(.07,1.,cutAge))*energy;
+    float close=1.-smoothstep(.12,.7,cutAge);
     float radius=(.012+.022*energy)*widthScale*close;
     float d=length(radial);
-    if(d<.16 && (response>0.||fade>.001)){
+    if(d<.16 && (response>0.||fade>.001||(sugar==2.&&age<1.))){
 
       vec2 cell=floor(p/pixel);
       float speck=hash(cell)-.5;
