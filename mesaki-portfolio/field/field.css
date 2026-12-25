@@ -92,3 +92,5 @@ dialog :focus-visible{outline-color:#4e6115!important}
  #audio{top:calc(var(--p) + 48px)}
 }
 @media(min-aspect-ratio:11/10) and (max-height:770px){.rank{display:none}}
+/* Preserve the counter and medium while a light sheet crosses their row. */
+.rank,#medium{background:#0b0c10dd;box-shadow:0 0 0 4px #0b0c10dd;color:#f7f7f2}
