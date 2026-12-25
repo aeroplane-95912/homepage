@@ -1,12 +1,14 @@
+import {orbit} from './orbit.js';
+import {edition as ed} from './edition.js';
 import {typeControls,typeColor} from './spiral-text.js?v=60';
 import {presets,flatPresets,favorites,suggestions,lookup,storeKey,readVortex,writeVortex} from './vortex-presets.js?v=55';
 import {liquids} from './liquid.js';
 import {motions as originalTrails} from './trail-motion.js';
 import {extrudedGlyph} from './ribbon-type.js?v=41';
 import {lights,fluids} from './studio-options.js?v=53';
-import {createForest} from './forest.js?v=68';
+import {createForest} from './forest.js?v=69';
 import {forestSettings} from './forest-settings.js?v=53';
-import {createGallery} from './gallery.js?v=29';
+
 import * as T from 'three';
 import {GLTFLoader} from './vendor/three/loaders/GLTFLoader.js';
 import {createHat} from './hat-model.js?v=37';
@@ -44,6 +46,10 @@ export async function createFlight(hero,settings,preview) {
     const value=params.get(id);
     type[id]=value!==null && value!=='' && Number.isFinite(+value) ? T.MathUtils.clamp(+value,min,max) : initial;
   }
+  for(const [k,value] of Object.entries({size:100,typeSize:ed.height,typeOpacity:ed.opacity,typePitch:ed.pitch,typeColor:ed.spiral,tilt:210,speed:158,marquee:54,typeSpin:52})){
+    if(!params.has(k))type[k]=value;
+  }
+
   paperTone();
   function makeGlyph(i,height){
     const g=extrudedGlyph(i,type.weight/100,type.corner/100);
@@ -60,21 +66,21 @@ export async function createFlight(hero,settings,preview) {
   });
   const renderer = new T.WebGLRenderer({antialias:true,alpha:false});
   renderer.setClearColor(0x000000);
-  renderer.setPixelRatio(Math.min(devicePixelRatio,forestSettings.maxDisplayDpr));
+  renderer.setPixelRatio(Math.min(devicePixelRatio,forestSettings.maxDisplayDpr,Math.max(1,Math.sqrt(2500000/(innerWidth*innerHeight)))));
   const canvas=renderer.domElement;
   canvas.className='hat-scene';
   canvas.setAttribute('aria-hidden','true');
   hero.append(canvas);
   const scene=new T.Scene();
   const forest=await createForest(renderer,hero,settings.bg.image,fluid,type);
-  const galleryView=await createGallery(scene);
+
   const camera=new T.PerspectiveCamera(2*Math.atan(1/6)*180/Math.PI,1,.03,12);
-  camera.position.z=3;
+  camera.position.z=3*Math.max(.45,ed.cameraZ);camera.fov*=Math.max(.5,ed.fov);renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=ed.exposure;
   camera.updateMatrixWorld();
   scene.add(new T.HemisphereLight(0xffffff,0xc7d5c9,2));
   const key=new T.DirectionalLight(0xfffaf2,2.4);
   key.position.set(-3,5,4); scene.add(key);
-  const ink=new T.MeshBasicMaterial({color:0x92ffbc,side:T.DoubleSide});
+  const ink=new T.MeshBasicMaterial({color:0xafff32,toneMapped:false,side:T.DoubleSide});
   const sculpture = new T.Scene();
   const asset=await new GLTFLoader().loadAsync('./assets/black-metal-name.glb');
   asset.scene.updateMatrixWorld(true);
@@ -87,7 +93,7 @@ export async function createFlight(hero,settings,preview) {
     glyph.userData.originalHeight=height;
     glyph.userData.ribbon=makeGlyph(i,height);
     glyph.userData.steel=source.material.clone();
-    glyph.userData.steel.metalness=.95;glyph.userData.steel.roughness=.43-type.gloss*.0036;
+    glyph.userData.steel.metalness=Math.min(1,.95*ed.metalness);glyph.userData.steel.roughness=Math.min(1,(.43-type.gloss*.0036)*ed.roughness);
     forest.bindKanji(glyph.userData.steel);
     sculpture.add(glyph); return glyph;
   });
@@ -103,10 +109,10 @@ export async function createFlight(hero,settings,preview) {
   reflections.mapping=T.EquirectangularReflectionMapping;reflections.colorSpace=T.SRGBColorSpace;
   const pmrem=new T.PMREMGenerator(renderer);let reflected;
   function setLight(option){
-    rig.rotation.y=option.rotation;rig.userData.option=option;
+    rig.rotation.y=option.rotation*ed.lightDirection;rig.userData.option=option;
     ctx.fillStyle='#1d2225';ctx.fillRect(0,0,512,256);
     [[280,32,18,176],[24,20,90,160],[335,65,90,70]].forEach(([x,y,w,h],i)=>{
-      rig.children[i].intensity=option.powers[i]*type.power/100;
+      rig.children[i].intensity=option.powers[i]*type.power/100*ed.lightIntensity;
       ctx.fillStyle=new T.Color(colors[i]).multiplyScalar(option.powers[i]/7).getStyle();
       const card=(x+option.rotation/6.283*512+512)%512;
       const tint=ctx.fillStyle;
@@ -119,10 +125,10 @@ export async function createFlight(hero,settings,preview) {
         ctx.fillStyle=tint;ctx.fillRect(left+w+5,y+12,3,h*.82);
       }
     });
-    reflections.needsUpdate=true;reflected?.dispose();reflected=pmrem.fromEquirectangular(reflections);sculpture.environment=reflected.texture;letters.forEach(letter=>letter.userData.steel.envMapIntensity=type.power/100);
+    reflections.needsUpdate=true;reflected?.dispose();reflected=pmrem.fromEquirectangular(reflections);sculpture.environment=reflected.texture;letters.forEach(letter=>letter.userData.steel.envMapIntensity=type.power/100*ed.reflection);
   }
   setLight(lighting);
-  if(preview&&params.get('edit')!=='fx'){
+  if(preview&&params.has('edit')&&params.get('edit')!=='fx'){
     const panel=document.createElement('div');panel.className='studio-controls';
     for(const [label,options,selected,apply] of [
       ['照明',lights,lighting.id,setLight],['液体',fluids,fluid,f=>forest.switchFluid(f.id)]
@@ -211,10 +217,10 @@ export async function createFlight(hero,settings,preview) {
         caption.textContent=title+' '+input.value+unit;
         if(id==='paper')paperTone();
         if(id==='power'){
-          letters.forEach(letter=>letter.userData.steel.envMapIntensity=type.power/100);
-          rig.children.forEach((light,i)=>light.intensity=rig.userData.option.powers[i]*type.power/100);
+          letters.forEach(letter=>letter.userData.steel.envMapIntensity=type.power/100*ed.reflection);
+          rig.children.forEach((light,i)=>light.intensity=rig.userData.option.powers[i]*type.power/100*ed.lightIntensity);
         }
-        if(id==='gloss')letters.forEach(l=>l.userData.steel.roughness=.43-type.gloss*.0036);
+        if(id==='gloss')letters.forEach(l=>l.userData.steel.roughness=Math.min(1,(.43-type.gloss*.0036)*ed.roughness));
         if(id==='corner'||id==='weight')letters.forEach((letter,i)=>{
           const old=letter.userData.ribbon;
           letter.userData.ribbon=makeGlyph(i,letter.userData.originalHeight);
@@ -347,7 +353,7 @@ export async function createFlight(hero,settings,preview) {
     [.48,-.72,.42,.83,4.8],[-.81,-.33,-.37,1.04,1.6]
   ];
   function arrange(){
-    const base=Math.min(.133*aspect,.195)/1000;
+    const base=Math.min(.244*aspect,.174)/1000;
     const finalScale=base*1.4*1.15*.83*type.size/100;
     const sizes=letters.map(l=>l.userData.ribbon.boundingBox.max.y*2*finalScale);
     const oldHeight=Math.max(...letters.map(l=>l.userData.originalHeight*base*1.15*.83));
@@ -355,11 +361,11 @@ export async function createFlight(hero,settings,preview) {
     let top=(sizes.reduce((a,b)=>a+b,0)+3*gap)/2;
     letters.forEach((letter,i)=>{
       letter.geometry=letter.userData.ribbon;letter.material=letter.userData.steel;
-      letter.scale.set(finalScale,finalScale,finalScale*type.depth/100);
+      letter.scale.set(finalScale,finalScale,finalScale*type.depth/100*ed.depth);
       letter.position.set(0,top-sizes[i]/2,0);
       top-=sizes[i]+gap;
       letter.rotation.set(0,0,0);
-      const fade=stillFrame?0:1;
+      const fade=stillFrame&&!params.has("still")?0:1;
       const phase=floatPhase+i*.57,amp=type.float*.00015*fade,tilt=type.tilt*.00155*fade;
       letter.position.x+=amp*.48*Math.sin(phase*.81);
       letter.position.y+=amp*(.77*Math.sin(phase)+.23*Math.sin(phase*.61+.8));
@@ -375,26 +381,54 @@ export async function createFlight(hero,settings,preview) {
     hat.position.copy(target);
     hat.quaternion.copy(seated).multiply(new T.Quaternion().setFromEuler(new T.Euler(.10,-.18,-.10)));
   }
-  let floatPhase=0,stillFrame=false;
+  let inOrbit=false,floatPhase=0,stillFrame=false;
   function render(delta=0){
     arrange();
-    forest.draw(time,delta,scene,galleryView(time-4.2,aspect),stillFrame,sculpture,camera,true,hatScene);
+    forest.draw(time,delta,scene,camera,stillFrame,sculpture,camera,true,hatScene);
   }
+  const display=orbit({camera,letters,hat,renderer,sculpture,hatScene,ink,arrange,draw(age){
+    forest.draw(14.28+age,0,scene,camera,true,sculpture,camera,true,hatScene);
+  }});
+  function launch(done){
+    stop();forest.reset();inOrbit=active=true;canvas.hidden=false;floatPhase=0;stillFrame=false;
+    dimensions();
+    let seconds=0,last=performance.now();
+    function run(now){
+      if(!document.hidden)seconds+=Math.min(.08,(now-last)/1000);
+      last=now;
+      if(display(seconds,aspect)){done();return}
+      frame=requestAnimationFrame(run);
+    }
+    run(last);
+  }
+  let onScreen=true;
+  function resume(){
+    if(!playing)return;
+    cancelAnimationFrame(frame);
+    previous=performance.now();
+    if(onScreen&&!document.hidden)frame=requestAnimationFrame(tick);
+  }
+  new IntersectionObserver(([entry])=>{onScreen=entry.isIntersecting;resume()}).observe(hero);
+  document.addEventListener('visibilitychange',resume);
   function tick(now){
     const delta=Math.min(.1,Math.max(0,(now-previous)/1000));
-    previous=now;time+=delta;floatPhase+=delta*type.speed*.012;
+    previous=now;time+=delta*ed.speed;floatPhase+=delta*ed.speed*type.speed*.012;
     render(delta);
     if(playing)frame=requestAnimationFrame(tick);
   }
-  new ResizeObserver(()=>{if(active){dimensions();render();}}).observe(hero);
+  new ResizeObserver(()=>{if(active){dimensions();if(!inOrbit)render();}}).observe(hero);
   function stop() {
-    cancelAnimationFrame(frame);active=false;playing=false;canvas.hidden=true;
+    cancelAnimationFrame(frame);inOrbit=active=false;playing=false;canvas.hidden=true;
   }
   stop();
-  return {stop,start(still){
-    stop();stillFrame=still;forest.reset();forest.resetText();
-    floatPhase=0;time=16.2;active=true;playing=!still;canvas.hidden=false;
-    hero.classList.add('neon');
+  return {stop,launch,pause(value){
+    playing=!value;hero.toggleAttribute("data-paused",value);
+    cancelAnimationFrame(frame);
+    if(playing){stillFrame=false;resume()}
+  },start(still){
+    stop();const seek=Number(params.get('still'));const freeze=preview&&params.has('still')&&Number.isFinite(seek)&&seek>=0&&seek<=600;stillFrame=still||freeze;forest.reset();forest.resetText();
+    floatPhase=freeze?seek*type.speed*.012:0;time=16.2+(freeze?seek:0);active=true;playing=!stillFrame;canvas.hidden=false;
+    hat.scale.setScalar(2*Math.min(.109*aspect,.14));hero.classList.add('neon');
     dimensions();render();
     previous=performance.now();
     if(playing) frame=requestAnimationFrame(tick);

@@ -1,15 +1,18 @@
+import {edition as ed} from './edition.js';
 import * as T from 'three';
 
 // The floating-point trail stores the maximum remaining lifetime at each
 // point. Eroding it in time makes the tail narrower than the leading tip.
 export function createVeil(uniforms,vertexShader){
+  uniforms.finish={value:new T.Vector4(ed.grain,Math.max(.1,ed.grainScale),ed.noise,ed.frequency)};
+  uniforms.falloff={value:new T.Vector2(ed.contrast,ed.softness)};
   return new T.ShaderMaterial({
     uniforms,vertexShader,transparent:true,depthWrite:false,depthTest:false,
     fragmentShader:`
       varying vec2 uvp;
       uniform sampler2D trailMap;
       uniform vec2 metric;
-      uniform vec3 paper;
+      uniform vec3 paper;uniform vec4 finish;uniform vec2 falloff;
       uniform float clock,radius,halo,mist,paperOpacity;
       float hash(vec2 p){
         vec3 q=fract(p.xyx*.1031);
@@ -22,9 +25,12 @@ export function createVeil(uniforms,vertexShader){
                    mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
       }
       void main(){
-        float grain=hash(gl_FragCoord.xy);
+        float grain=hash(floor(gl_FragCoord.xy/finish.y));
         vec2 v=2.*uvp-1.;
-        vec3 surface=paper*(1.-.125*pow(.5*dot(v,v),1.2))+.014*(grain-.5);
+        float tide=noise(v*finish.w*2.1+vec2(.057,-.041)*clock);
+        float fiber=noise(v*finish.w*26.+tide+vec2(-.19,.13)*clock);
+        float shading=.12*falloff.x*pow(.5*dot(v,v),max(.3,1.3*falloff.y));
+        vec3 surface=paper*(1.-shading+finish.z*(tide-.5+.20*(fiber-.5)))+finish.x*(grain-.5);
         vec2 p=uvp*metric/max(.015,radius);
         vec2 drift=vec2(clock*.53,-clock*.37);
         vec2 trail=texture2D(trailMap,uvp).rg;

@@ -127,3 +127,12 @@ body:has(#loader:not([hidden])) .site-header{visibility:hidden}
 @media(max-width:470px){
   .fx-panel .fx-colors{grid-template-columns:repeat(9,1fr);gap:6px}
 }
+#loader svg{width:100%;height:100%}
+.hero .skip-intro:not([hidden]),.intro-sound{position:absolute;z-index:13;bottom:max(16px,env(safe-area-inset-bottom));color:var(--lime);font:600 11px/1 monospace;mix-blend-mode:normal;letter-spacing:.04em;opacity:1}
+.intro-sound{display:flex;align-items:center;left:var(--outer);gap:8px}
+.intro-sound button{color:inherit;min-height:44px;font:inherit}
+.intro-sound input{width:62px;accent-color:currentColor}
+.is-complete .intro-sound,.hero .skip-intro[hidden]{display:none}
+body:has(.hero:not(.is-complete)){background:black;overflow:hidden}
+.hero:not(.is-complete){background:black}
+.hero:has(#loader:not([hidden])) .enter-face{top:calc(50% + min(10vw,10dvh) + 36px)}

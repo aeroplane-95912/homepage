@@ -1,5 +1,6 @@
+import {edition as ed} from './edition.js';
 import {createKanjiFX} from './kanji-fx.js?v=68';
-import {createVeil} from './paper-reveal.js?v=68';
+import {createVeil} from './paper-reveal.js?v=69';
 import {createMistPath} from './mist-path.js';
 import {createSpiralText} from './spiral-text.js?v=60';
 import {createLatinFlight} from './latin-flight.js?v=68';
@@ -156,7 +157,7 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
 
   let w=0,h=0,queue=[],idleSeconds=Infinity;
   let targetPoint=null,tip=null;
-  function reset(){mistPath?.reset();targetPoint=tip=null;queue=[];idleSeconds=Infinity;
+  function reset(){fx.cut.reset();mistPath?.reset();targetPoint=tip=null;queue=[];idleSeconds=Infinity;
     for(const p of [velocity,displacement,pressure,trail])for(const target of [p.read,p.write]){
       renderer.setRenderTarget(target);renderer.clear();
     }renderer.setRenderTarget(null);}
@@ -173,7 +174,7 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
   }
   function follow(event){
     if(event.target.closest('.studio-controls')){fx.cut.leave();targetPoint=tip=null;return;}
-    if(!hero.classList.contains('neon') || hero.querySelector('canvas.hat-scene')?.hidden){return;}
+    if(hero.hasAttribute('data-paused') || !hero.classList.contains('neon') || hero.querySelector('canvas.hat-scene')?.hidden){return;}
     const rect=hero.getBoundingClientRect();
     const point=new T.Vector2((event.clientX-rect.left)/rect.width,1-(event.clientY-rect.top)/rect.height);
     fx.move(point,event.timeStamp);
@@ -219,7 +220,7 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
     u.drive.value=Math.exp(-idle*10);
     u.restore.value=c.displacementDecay + 4.6/interaction.recovery*smooth(idle,0,interaction.recovery*.4);
     swapPass(advect,velocity);
-    for(const [a,b,f] of queue){u.from.value=a;u.to.value=b;u.force.value=f;u.radius.value=interaction.radius/100;swapPass(injection,velocity);swapPass(stampTrail,trail);}
+    for(const [a,b,f] of queue){u.from.value=a;u.to.value=b;u.force.value=f.multiplyScalar(ed.fluid);u.radius.value=interaction.radius/100;swapPass(injection,velocity);swapPass(stampTrail,trail);}
     queue=[];
     pass(getCurl,curl,velocity.read);u.omega.value=curl.texture;swapPass(confine,velocity);
     pass(getDiv,divergence,velocity.read);u.rhs.value=divergence.texture;
@@ -256,7 +257,8 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
     if(changed){
       u.front.value=4;u.density.value=1;u.light.value=1;
       const warmth=interaction.paper/100;
-      paper.set(1-22*warmth/255,1-25*warmth/255,1-31*warmth/255);
+      if(interaction.paper===143)paper.fromArray(ed.stock.match(/../g).map(v=>parseInt(v,16)/255));
+      else paper.set(1-22*warmth/255,1-25*warmth/255,1-31*warmth/255);
       u.halo.value=interaction.halo/100;
       u.radius.value=interaction.radius/100;
       if(interaction.vortex){
@@ -278,7 +280,7 @@ export async function createForest(renderer,hero,proofImage,fluid,interaction){
          ink.update(interaction.trail,performance.now(),w,h,interaction.radius/100,interaction.recovery*1000)){
         pass(ink.material,composite);
       }
-      text.update(w,h,still ? 0 : delta,interaction);
+      text.update(w,h,still ? 0 : delta*ed.speed,interaction);
       renderer.setRenderTarget(composite);
       renderer.render(text.scene,ortho);
       latin.draw(renderer,t,w/h);
